@@ -17,6 +17,7 @@ import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
 import { CONTEXT_NAME, CONTEXT_ORDER, POLICY_NAME, POLICY_TEXT, SECTION_ORDER, renderSnapshot } from './lib/prompt.js'
 import { DEFAULT_HEAT, liveWeightOf, tierOfCard, expiryMs } from './lib/heat.js'
+import { withLock } from './lib/lock.js'
 import { execFile } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -73,17 +74,40 @@ const HOST_NOISE = /^(Current runtime context\.|Current working directory|Curren
 
 // 噪声既可能整条出现，也可能混在一条消息中间（实测 131 行「Time sampled…」就这样进了因果链），
 // 所以按行剔，剔完没剩下就当这条不是主人说的话。
-const HOST_NOISE_LINE = /(Time sampled while preparing turn|^Current runtime context\.|^Current working directory|^Current DSH file policy|^<system-reminder|^<context-rescue-checkpoint|^\[Compressed conversation section\]|^以下内容替代了本会话更早的一段历史|^\[SCHEDULE REMINDER BATCH\]|^background job |^Background subagent [0-9a-f-]+ |^Agent [0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12} sent a message:)/
+// 2026-11-21 Kimi 复核 K2：整条版 HOST_NOISE 早就认这三类，按行版漏了，混在消息中间的就剔不掉。
+const HOST_NOISE_LINE = /(Time sampled while preparing turn|^Current runtime context\.|^Current working directory|^Current DSH file policy|^<system-reminder|^<acp |^<context-rescue-checkpoint|^\[Compressed conversation section\]|^以下内容替代了本会话更早的一段历史|^\[SCHEDULE REMINDER BATCH\]|^background job |^Background subagent [0-9a-f-]+ |^Agent [0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12} sent a message:|^【陪伴记忆快照】|^【你心里惦记的事】)/
 
 function isHostNoise(text) {
   return HOST_NOISE.test(String(text || '').trim())
 }
 
 /** 剔掉混在正文里的宿主噪声行；返回剩余正文。 */
-function stripHostNoise(text) {
+export function stripHostNoise(text) {
   const lines = String(text || '').split('\n')
   const kept = lines.filter((line) => !HOST_NOISE_LINE.test(line.trim()))
   return kept.join('\n').trim()
+}
+
+/**
+ * 「多少天前」的人话。created 读不出来时**不能**返回 0 —— 那会把一张坏卡说成「今天刚写的」，
+ * 比不显示更骗人（2026-11-21 Kimi 复核 K7）。
+ */
+export function createdAgeText(created, now = Date.now()) {
+  const t = Date.parse(String(created || ''))
+  if (!Number.isFinite(t)) return '日期不明'
+  return `${Math.max(0, Math.round((now - t) / 86_400_000))} 天前`
+}
+
+/**
+ * 只增日志的按行轮转：留末 keep 行、**末行没有换行符就当它写了一半丢掉**。
+ * 半行 JSON 留在文件首，读侧会一条条 JSON.parse 失败——不炸，但会静默少账（2026-11-21 Kimi K3）。
+ */
+export function rotateOpsText(text, keep) {
+  const n = Math.max(1, Math.floor(Number(keep) || 1))
+  const lines = String(text || '').split('\n')
+  if (lines.length > 0 && lines[lines.length - 1] !== '') lines.pop()
+  const kept = lines.filter(Boolean).slice(-n)
+  return kept.length ? `${kept.join('\n')}\n` : ''
 }
 
 // 写入侧噪声闸（2026-11-20，E3 写入侧实测 W3 失败）：报错原文 / 堆栈不是「记忆」，是日志。
@@ -278,9 +302,12 @@ const catalogLimit = countOr(config.catalogLimit, 130)
       appendFileSync(OPS_PATH, `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 })
       opLines += 1
       if (opLines > OPS_MAX_LINES) {
-        const keep = readFileSync(OPS_PATH, 'utf8').split('\n').filter(Boolean).slice(-OPS_KEEP_LINES)
-        writeFileSync(OPS_PATH, `${keep.join('\n')}\n`, { mode: 0o600 })
-        opLines = keep.length
+        // 轮转是「读全 → 写回末 N 行」，两个进程同时轮转会互相覆盖（2026-11-21 Kimi K3）：整段进锁。
+        withLock(OPS_PATH, () => {
+          const text = rotateOpsText(readFileSync(OPS_PATH, 'utf8'), OPS_KEEP_LINES)
+          writeFileSync(OPS_PATH, text, { mode: 0o600 })
+          opLines = text ? text.split('\n').filter(Boolean).length : 0
+        })
       }
     } catch { /* 记不上不能挡住写入 */ }
   }
@@ -424,7 +451,7 @@ const catalogLimit = countOr(config.catalogLimit, 130)
     if (!wantId && !clean(args.supersedes) && args.conflict !== true) {
       const sim = store.findSimilar({ tags, title: clean(args.title) || body.split('\n')[0].slice(0, 40), body })
       if (sim) {
-        const 天 = Math.max(0, Math.round((Date.now() - (Date.parse(sim.card.created || '') || Date.now())) / 86_400_000))
+        const 天 = createdAgeText(sim.card.created)
         const 死卡 = sim.card.superseded_by ? `（注意：它已被 ${sim.card.superseded_by} 接替，别再往它身上续）` : ''
         // 11-14 二审：「只给 id 和相似度」认不出该合并哪条，得把差异点一起带回来（词面差异，去重后各取 5 个）。
         const 新词 = [...new Set([...tokenize(body)].filter((t) => t.length >= 2))]
@@ -895,7 +922,7 @@ const catalogLimit = countOr(config.catalogLimit, 130)
         // 卡片落盘时只存 weight/last_hit，没有 tier；按当下衰减重算再统计（旧写法把所有卡都当 warm）。
         for (const c of cards) {
           // pinned 的卡不走衰减，也不许因为 idle 太久被算成冷（2026-11-11）。
-          const live = liveWeightOf(c, now, heat)
+          // tierOfCard 里面已经算过一遍重量，这里再算一次纯属白烧 CPU（2026-11-21 Kimi K9）。
           tiers[tierOfCard(c, now, heat)] += 1
         }
         return {
