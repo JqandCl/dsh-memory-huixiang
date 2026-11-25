@@ -11,7 +11,7 @@
  *   ⑦ 关系细节（BV1dDxC67Ep3）：知识/经历分开，矛盾保留，来源与有效期都标
  */
 import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId } from './lib/store.js'
-import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead } from './lib/recall.js'
+import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, CARD_STATUSES } from './lib/recall.js'
 import { localDay, occasionDays, streamLeads } from './lib/stream.js'
 import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
@@ -61,6 +61,17 @@ export function sweepIdem(map, now = Date.now(), max = IDEM_MAX) {
 }
 
 /** 缺边界时的补法（2026-11-14 审查 M4 + 13:20 复核）：owner 的话「改口前一直算」，本鲸自己推的只算 30 天临时情报。 */
+// 状态闭合（2026-11-25，0.2.0 ⑤）：传 open/空＝重新打开并清掉关闭戳；传四态之一＝这次写卡就是闭合动作。
+// status_at 记「第一次闭合」那天：同一状态反复写卡不刷新日期，否则「什么时候关的」会一直往后漂。
+const statusFields = (args, prev) => {
+  const 旧 = { status: prev?.status || '', status_at: prev?.status_at || '', status_note: prev?.status_note || '' }
+  if (args.status === undefined) return 旧
+  const st = clean(args.status)
+  const note = args.status_note === undefined ? (st === 旧.status ? 旧.status_note : '') : clean(args.status_note)
+  if (!st || st === 'open') return { status: '', status_at: '', status_note: note }
+  return { status: st, status_at: 旧.status === st && 旧.status_at ? 旧.status_at : localDay(Date.now()), status_note: note }
+}
+
 const boundaryDefaults = (src, condition, validUntil) => {
   if (condition || validUntil) return { condition, validUntil, note: '' }
   if (src === 'owner') return { condition: '主人改口或情况变化前一直算数', validUntil, note: '没写边界：已按「主人亲口、改口前有效」记下' }
@@ -319,6 +330,10 @@ const catalogLimit = countOr(config.catalogLimit, 130)
       return { ok: false, error: '这看着是机器的报错/堆栈，不是记忆。改写成「出了什么错、为什么、后来怎么处理」再写；原始日志放 notes/ 或 stream.jsonl，别进长期库。' }
     }
     const tags = Array.isArray(args.tags) ? args.tags.map(clean).filter(Boolean) : []
+    // 坏状态直接拒，别默默写成空串——那样「办了但没关」和「报错」看起来一样（2026-11-25）。
+    if (args.status !== undefined && clean(args.status) && !CARD_STATUSES.includes(clean(args.status))) {
+      return { ok: false, error: "status 只能是 open/done/cancelled/rescheduled/partial" }
+    }
     // 三态：传了合法值才写；没传/乱传就沿用旧卡（续写）或不写（新建），绝不替调用方猜。
     const 本次sourceType = SOURCE_TYPES.has(args.source_type) ? args.source_type : undefined
     // id 直接进文件名，别让它穿出 notes 目录。
@@ -403,6 +418,7 @@ const catalogLimit = countOr(config.catalogLimit, 130)
           // 有效期：不传就保留旧卡的；显式传空串才清掉（以前这里两行重复，后一行把旧值抹成空）。
           valid_until: args.valid_until === undefined ? (dupe.valid_until || '') : validUntil,
           condition: clean(args.condition) || dupe.condition || '',
+          ...statusFields(args, dupe),
           source_date: clean(args.source_date) || dupe.source_date || '',
           pinned: typeof args.pinned === 'boolean' ? args.pinned : dupe.pinned,
           // tags 要并集：以前不回写，先按 sess:/ws: 记、后确认该升 global: 时会白升（复核实测）。
@@ -526,6 +542,7 @@ const catalogLimit = countOr(config.catalogLimit, 130)
       // 续写即复活：死因清空（revive 过的会在返回里说明）。
       superseded_by: '',
       conflict: typeof args.conflict === 'boolean' ? args.conflict : Boolean(prev?.conflict),
+      ...statusFields(args, prev),
       condition: nextCondition,
       source_date: args.source_date === undefined ? (prev?.source_date || '') : clean(args.source_date),
       supersedes: args.supersedes === undefined ? (prev?.supersedes || '') : clean(args.supersedes),
@@ -619,6 +636,8 @@ const catalogLimit = countOr(config.catalogLimit, 130)
           valid_until: { type: 'string', description: '方案/结论的有效期，例如 2026-12-31；长期事实留空。' },
           condition: { type: 'string', description: '这条在什么条件下不成立、什么时候会变（一句话）。写不出条件的，多半只该当临时情报。' },
           source_date: { type: 'string', description: '出处日期（YYYY-MM-DD，或「2026-11 某次对话」）。' },
+          status: { type: 'string', enum: ['open', 'done', 'cancelled', 'rescheduled', 'partial'], description: '状态闭合（0.2.0）：这件事现在什么状态。open＝还在办（或重新打开）；done＝办完；cancelled＝取消；rescheduled＝改期；partial＝部分完成。不传＝不动旧状态。' },
+          status_note: { type: 'string', description: '闭合时的一句话结论（为什么关、改到什么时候、还差什么）。' },
           conflict: { type: 'boolean', description: '跟库里某条说法打架时置 true。' },
           supersedes: { type: 'string', description: '这条接替的旧记忆 id：旧卡标记为过期并记下 superseded_by，原话保留可回查。' },
           quote: { type: 'string', description: '当事人原话（照抄一两句，别转述）。有原话就能回查，不靠摘要。' },
