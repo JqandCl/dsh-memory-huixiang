@@ -755,8 +755,22 @@ const catalogLimit = countOr(config.catalogLimit, 130)
         let status = items.length === 0
           ? 'not_found'
           : (runs.some((x) => x.r.status === 'matched') ? 'matched' : 'ambiguous')
+        // ④ 归档兜底（2026-11-25，0.2.0）：只有指针、没有活卡时单独报 archived，
+        // 别混进 ambiguous（那会让模型以为「有卡但说法相近」）也不冒充 matched（原文已不在活库）。
+        const archivedHits = []
+        {
+          const seenArch = new Set()
+          for (const { r } of runs) for (const it of r.items || []) {
+            if (it.archived && !seenArch.has(it.id)) { seenArch.add(it.id); archivedHits.push(it) }
+          }
+        }
+        if (status !== 'matched' && archivedHits.length > 0) {
+          status = 'archived'
+          items.length = 0
+          items.push(...archivedHits.slice(0, limit))
+        }
         const topRun = picked.length ? runs.find((x) => x.cue === picked[0].cue) : runs[0]
-        let reason = status === 'not_found' ? '库里没有对得上的记录' : (status === 'ambiguous' ? '命中相近，请补一句是哪件事' : '')
+        let reason = status === 'not_found' ? '库里没有对得上的记录' : (status === 'ambiguous' ? '命中相近，请补一句是哪件事' : (status === 'archived' ? '活库里没有，归档里留了指针：只证明记过这件事，原文在 archive/，别当现行细节引用' : ''))
         // 审计翻到的死卡只给看不给算，提醒一句别当现行说法引用。
         if (items.some((i) => i.expired)) reason = (reason ? `${reason}；` : '') + '含已作废/过期卡，仅审计用，别当现行说法'
         // 兜底（2026-11-14 养鱼 23 条：BV1A6Wv6KEob）：卡片召回只看标题/标签/权重，
