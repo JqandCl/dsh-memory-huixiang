@@ -216,6 +216,9 @@ export async function apply(ctx, config = {}) {
 const briefLimit = countOr(config.briefLimit, 20)
 // 目录那一层的条数上限（2026-11-19 主人定 A 案）：原来写死 200，179 张就把 9000 字符预算吃到 98.7%；默认收到 130，余量回到 ~900。
 const catalogLimit = countOr(config.catalogLimit, 130)
+// ① 注入样式（2026-11-25，0.2.0）：catalog＝照旧摊 130 条目录；cover＝只给一行「域×条数+最新标题」。
+// 默认 catalog 保持线上行为不变；切 cover 要主人自己定（会少掉可浏览的标题清单）。
+const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
   // 按量做梦（2026-11-12）：不等定时器，stream 攒够行数就整理一次。可在配置里关。
   const autoDream = {
     enabled: config?.autoDream?.enabled !== false,
@@ -1150,8 +1153,8 @@ const catalogLimit = countOr(config.catalogLimit, 130)
               const stats = {}
               const snapshot = renderSnapshot({
                 store, hot, briefs, catalog, catalogTotal,
-                chainLines: chainTailLines, now, totalCards: cards.length, compressionLog, stats,
-                sid: asm?.agent?.session?.id || '',
+                chainLines: chainTailLines, now, totalCards: cards.length, coverCards: cards, compressionLog, stats,
+                sid: asm?.agent?.session?.id || '', style: injectStyle,
               })
               if (stats.warn) console.warn(`[hippocampus] ${stats.warn}`)
               return snapshot
