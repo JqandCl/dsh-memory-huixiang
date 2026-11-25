@@ -10,12 +10,12 @@
  *   ⑥ 人格连续（BV1dDxC67Ep3）：底色 + 当前状态分开存，状态变更留史
  *   ⑦ 关系细节（BV1dDxC67Ep3）：知识/经历分开，矛盾保留，来源与有效期都标
  */
-import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId } from './lib/store.js'
+import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine } from './lib/store.js'
 import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, CARD_STATUSES } from './lib/recall.js'
 import { localDay, occasionDays, streamLeads } from './lib/stream.js'
 import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
-import { CONTEXT_NAME, CONTEXT_ORDER, POLICY_NAME, POLICY_TEXT, SECTION_ORDER, renderSnapshot } from './lib/prompt.js'
+import { CHAIN_NOISE, CONTEXT_NAME, CONTEXT_ORDER, POLICY_NAME, POLICY_TEXT, SECTION_ORDER, renderSnapshot } from './lib/prompt.js'
 import { DEFAULT_HEAT, liveWeightOf, tierOfCard, expiryMs } from './lib/heat.js'
 import { withLock } from './lib/lock.js'
 import { execFile } from 'node:child_process'
@@ -1010,6 +1010,13 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
             })
           } catch (err) {
             console.warn('[cyber-hippocampus] 折叠账写失败：', err?.message || err)
+          }
+          // 折叠交接（0.2.0 第 17 条）：账写不写得上都留一句——被压掉的正是「我刚才在干嘛」。
+          try {
+            const tail = store.chainTail(6).filter((line) => !CHAIN_NOISE.test(line))
+            store.appendHandover(foldHandoverLine({ tokens, seqStart: Number.isFinite(start) ? start : null, seqEnd: Number.isFinite(end) ? end : null, tail }))
+          } catch (err) {
+            console.warn('[cyber-hippocampus] 折叠交接写失败：', err?.message || err)
           }
         }
         return
