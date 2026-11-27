@@ -946,7 +946,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     },
     {
       name: 'hc_status',
-      description: '看海马体现在装了些什么：卡片分层计数、热的三条、自我笔记几条、因果链多长。',
+      description: '看回响现在装了些什么：卡片分层计数、热的三条、自我笔记几条、因果链多长。',
       parameters: { type: 'object', additionalProperties: false, properties: {} },
       output: TEXT({ type: 'object' }),
       isConcurrencySafe: () => true,

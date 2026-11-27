@@ -98,3 +98,16 @@ test("索引行方便 grep", () => {
   assert.ok(line.startsWith('#m1'))
   assert.ok(line.includes('生日'))
 })
+
+test('多 tag 的卡只进一份归纳（2026-11-26 修：以前逐 tag 各归一次会重复收录）', () => {
+  const store = fresh()
+  // e1 同时带两个标签，两个组都会看见它
+  store.put({ id: 'e1', kind: 'experience', tags: ['南湖', '苏堤'], body: long('一整天都在南湖。') })
+  store.put({ id: 'e2', kind: 'experience', tags: ['南湖'], body: long('在南湖吃阳春面。') })
+  store.put({ id: 'e3', kind: 'experience', tags: ['苏堤'], body: long('在苏堤看人放风筝。') })
+  const r = dreamPass(store, { dryRun: false })
+  // 不管先归哪个标签，e1 只能出现在一份归纳的 from 里；另一组被吃掉 e1 后只剩 1 张，不够门槛
+  assert.equal(r.insights.filter((x) => x.from.includes('e1')).length, 1)
+  assert.equal(r.insights.length, 1)
+  assert.ok(r.skipped.some((s) => String(s.reason || '').includes('已进别的归纳')))
+})
