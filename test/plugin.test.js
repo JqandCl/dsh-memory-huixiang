@@ -30,10 +30,10 @@ function fakeCtx() {
   return { ctx, tools, sections, contexts, handlers }
 }
 
-test('装上之后：六个工具、两段提示词、一条事件监听', async () => {
+test('装上之后：八个工具、两段提示词、一条事件监听', async () => {
   const { ctx, tools, sections, contexts, handlers } = fakeCtx()
   await apply(ctx, { dataDir: mkdtempSync(join(tmpdir(), 'hc-')) })
-  assert.deepEqual([...tools.keys()].sort(), ['hc_dream', 'hc_evidence', 'hc_persona', 'hc_recall', 'hc_remember', 'hc_selfnote', 'hc_status'])
+  assert.deepEqual([...tools.keys()].sort(), ['hc_archive', 'hc_dream', 'hc_evidence', 'hc_persona', 'hc_recall', 'hc_remember', 'hc_selfnote', 'hc_status'])
   assert.equal(sections.length, 1)
   assert.equal(contexts.length, 1)
   assert.equal(handlers.length, 1)

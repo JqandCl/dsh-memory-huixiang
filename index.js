@@ -11,7 +11,7 @@
  *   ⑦ 关系细节（BV1dDxC67Ep3）：知识/经历分开，矛盾保留，来源与有效期都标
  */
 import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine } from './lib/store.js'
-import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, CARD_STATUSES } from './lib/recall.js'
+import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, CARD_STATUSES } from './lib/recall.js'
 import { localDay, occasionDays, streamLeads } from './lib/stream.js'
 import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
@@ -351,6 +351,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       body, clean(args.kind), clean(args.source), clean(args.source_type),
       tags.slice().sort(), clean(args.title), clean(args.condition), clean(args.valid_until),
       clean(args.source_date), clean(args.quote), clean(args.supersedes),
+      // 状态也进幂等键：同一段正文 10 分钟内补上 status 是「更新这件事的状态」，不是重试（2026-11-28 必修⑨）。
+      clean(args.status), clean(args.status_note),
       typeof args.pinned === 'boolean' ? args.pinned : null,
       typeof args.conflict === 'boolean' ? args.conflict : null,
       Array.isArray(args.aka) ? [...args.aka].sort() : null,
@@ -749,6 +751,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         // 合并：同一张卡只留分数最高那次，并记住是哪句说法捞到的（记账要用真的那句）。
         const best = new Map()
         for (const { cue, r } of runs) for (const it of r.items || []) {
+          // 归档指针不参与活卡排名：混进 matched 会让它被当成「还在库里」的卡选出去过出口闸（2026-11-28 必修⑭）。
+          if (it.archived) continue
           const prev = best.get(it.id)
           if (!prev || it.score > prev.item.score) best.set(it.id, { item: it, cue })
         }
@@ -926,6 +930,38 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       },
     },
     {
+      name: 'hc_archive',
+      description: '把一张卡从活库归档：原文挪进 archive/<日期>/，索引里留一条指针（以后按线索还能搜到）。默认只演练，不落盘。',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: '要归档的卡 id' },
+          reason: { type: 'string', description: '为什么归档，一句话' },
+          superseded_by: { type: 'string', description: '被哪张新卡取代（可空）' },
+          confirm: { type: 'boolean', description: 'true = 真归档；不传只回显会动哪张' },
+        },
+        required: ['id'],
+      },
+      output: TEXT({ type: 'object' }),
+      isConcurrencySafe: () => false,
+      execute: async (args) => {
+        const id = clean(args.id)
+        if (!id) return { ok: false, error: 'id 不能为空' }
+        const card = store.get(id)
+        if (!card) return { ok: false, error: '活库里没有 ' + id + '（归档过的用 hc_recall 按线索搜）' }
+        if (args.confirm !== true) {
+          return { ok: true, dryRun: true, id, title: card.title || '', note: '真归档请带 confirm:true' }
+        }
+        try {
+          store.archive(id, { reason: clean(args.reason) || '', supersededBy: clean(args.superseded_by) || '' })
+        } catch (err) {
+          return { ok: false, id, error: '归档失败：' + (err?.message || String(err)) }
+        }
+        return { ok: true, id, archived: true, title: card.title || '' }
+      },
+    },
+    {
       name: 'hc_dream',
       description: '梦游整理：把最近同一主题的几件事归成一条 insight（保留来源、遇到矛盾就并排放着）。默认只演练不写盘。',
       parameters: {
@@ -954,9 +990,11 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         const now = Date.now()
         const cards = store.all()
         const hot = hotForInjection(store, { now, limit: hotLimit })
-        const tiers = { hot: 0, warm: 0, cold: 0 }
+        const tiers = { hot: 0, warm: 0, cold: 0, closed: 0 }
         // 卡片落盘时只存 weight/last_hit，没有 tier；按当下衰减重算再统计（旧写法把所有卡都当 warm）。
         for (const c of cards) {
+          // 闭合的卡单列一栏：把 done/cancelled 算进 hot 会让人以为还热着（2026-11-28 顺手③）。
+          if (isClosedCard(c)) { tiers.closed += 1; continue }
           // pinned 的卡不走衰减，也不许因为 idle 太久被算成冷（2026-11-11）。
           // tierOfCard 里面已经算过一遍重量，这里再算一次纯属白烧 CPU（2026-11-21 Kimi K9）。
           tiers[tierOfCard(c, now, heat)] += 1
@@ -999,7 +1037,9 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         const tokens = Number(data?.shadowedTokenCount) || 0
         const start = data?.shadowedRange?.start
         const end = data?.shadowedRange?.end
-        if (tokens > 0) {
+        // 宿主给了 range 或 summary 就是真折叠了一次：tokens 可能是 0 或没给，不能因此整段不留痕（2026-11-28 顺手）。
+        const folded = tokens > 0 || Number.isFinite(start) || Number.isFinite(end) || Boolean(data?.summary)
+        if (folded) {
           try {
             // 带上会话 id：账只归这一窗，别让另一个窗口的【刚被折叠】念别人压掉的那段（P3）。
             store.recordCompaction({
@@ -1014,7 +1054,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           // 折叠交接（0.2.0 第 17 条）：账写不写得上都留一句——被压掉的正是「我刚才在干嘛」。
           try {
             const tail = store.chainTail(6).filter((line) => !CHAIN_NOISE.test(line))
-            store.appendHandover(foldHandoverLine({ tokens, seqStart: Number.isFinite(start) ? start : null, seqEnd: Number.isFinite(end) ? end : null, tail }))
+            // 带上 sid：交接要能按会话取回，否则「醒来知道断档在哪」只剩一句没人读的话（2026-11-28 必修⑫）。
+            store.appendHandover({ sid: foldKey, lines: [foldHandoverLine({ tokens, seqStart: Number.isFinite(start) ? start : null, seqEnd: Number.isFinite(end) ? end : null, tail })] })
           } catch (err) {
             console.warn('[cyber-hippocampus] 折叠交接写失败：', err?.message || err)
           }

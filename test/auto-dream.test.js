@@ -32,7 +32,8 @@ test('攒够就梦，并且记下梦到第几行', () => {
   const { dir, store } = fresh()
   try {
     seedStream(store, 21)
-    const r = maybeDream(store, { everyLines: 20, dryRun: true })
+    // 2026-11-28 必修⑯：演练不推水位，要验「记下梦到第几行」只能用真梦。
+    const r = maybeDream(store, { everyLines: 20, dryRun: false })
     assert.equal(r.ran, true)
     assert.equal(r.total, 21)
     const st = store.dreamState()
@@ -47,9 +48,9 @@ test('冷却期内即使又攒够也不梦', () => {
   try {
     seedStream(store, 21)
     const t0 = Date.parse('2026-11-12T12:00:00Z')
-    assert.equal(maybeDream(store, { everyLines: 20, dryRun: true }, t0).ran, true)
+    assert.equal(maybeDream(store, { everyLines: 20, dryRun: false }, t0).ran, true)
     seedStream(store, 25)
-    const r = maybeDream(store, { everyLines: 20, dryRun: true }, t0 + 60_000)
+    const r = maybeDream(store, { everyLines: 20, dryRun: false }, t0 + 60_000)
     assert.equal(r.ran, false)
     assert.equal(r.reason, 'cooldown')
   } finally { rmSync(dir, { recursive: true, force: true }) }
