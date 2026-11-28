@@ -62,3 +62,13 @@ test('复核CONCERN：同一份交接只念一轮，12h 窗口内不许每轮重
   assert.doesNotMatch(renderSnapshot(opts), /【折叠交接】/, '同一份交接每轮都念，等于常驻噪声')
 })
 
+test('复核UNSURE：handover.seen 最多留 50 个会话，按插入序裁最老', () => {
+  const store = mk()
+  for (let i = 0; i < 55; i += 1) store.markHandoverShown('s' + i, '2026-11-28 12:00')
+  const seen = JSON.parse(readFileSync(join(store.dir, 'handover.seen.json'), 'utf8'))
+  assert.equal(Object.keys(seen).length, 50, '超过 50 个会话要裁，不然这个文件长跑里一直长')
+  assert.equal(seen.s54, '2026-11-28 12:00')
+  assert.equal(seen.s0, undefined, '裁的是插入序最老的会话')
+})
+
+
