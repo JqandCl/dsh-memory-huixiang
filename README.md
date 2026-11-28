@@ -130,7 +130,9 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | 写 | `hc_remember` 落一条卡，补边界、来源、标签；7 天内同一件事只补字段不新建 | `notes/<id>.md` |
 | 存 | 艾宾浩斯式衰减：21 天掉一半，被想起变重，封顶 4；`pinned` 不衰减 | 卡里的 `weight` / `last_hit` |
 | 取 | `hc_recall` 按线索召回：触发词、分词权重、实体闸；没记过就 `not_found`，不硬凑 | 只读 |
-| 注入 | 每轮：钉住卡 + 热卡全文 + 便签 20 条 + 目录 130 条标题 + 因果链末 12 行 | 上下文 |
+| 注入 | 每轮：钉住卡 + 热卡全文 + 便签 20 条 + 目录 130 条标题 + 因果链末 12 行；有没读过的折叠字条就附一条 | 上下文 |
+| 折 | 上下文被压缩时留一句交接：断在哪、最后一句是什么、原话去哪查；之后某一轮递一次 | `handover/<年月>.md` |
+| 档 | `hc_archive` 把用不上的卡收进归档：移出活库、索引留指针，仍可按线索搜到 | `archive/` |
 | 整理 | `hc_dream` 把同主题几件事归成一条 insight，保留来源；冲突并排不圆 | `ins-*` 卡 |
 | 回查 | 原话只增不改地落 `stream.jsonl`；摘要记不清时 `hc_evidence` 按行号捞原句 | `stream.jsonl` |
 
@@ -145,6 +147,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `hc_persona` | 读/改人格底色与当前状态 | — | `base` `state` `note` |
 | `hc_selfnote` | 写/读只给自己看的短笔记（上限 40 条） | — | `write` `last` |
 | `hc_dream` | 把最近同主题的几件事归成一条 insight | — | `dryRun` `lookbackDays` |
+| `hc_archive` | 把用不上的卡收进归档（默认只演练） | `id` | `reason` `superseded_by` `confirm` |
 
 ## 配置
 
@@ -156,6 +159,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `hotLimit` | `3` | 注入几条热卡全文 |
 | `briefLimit` | `20` | 「大概记得」便签条数 |
 | `catalogLimit` | `130` | 「记忆目录」标题条数上限 |
+| `injectStyle` | `catalog` | 注入样式；填 `cover` 只列标题与钉住的卡，省约三成篇幅 |
 | `compressionLog` | 空 | 折叠日志路径；留空走 `$DSH_HOME/notes/compression.log` |
 | `healthScript` | 空 | 每日体检脚本；留空走 `$DSH_HOME/tools/hc-health.sh`（不存在就跳过） |
 | `autoDream.enabled` | `true` | 原话攒够行数就自动整理一次 |
@@ -183,7 +187,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 以下命令**只在源码树里跑**——npm 包不带 `test/`、`demo/`、`eval/`（包只含 `index.js`、`lib/`、`cordis.patch.yml`、`README.md`、`NOTICE`、`LICENSE`）。
 
 ```bash
-node --test                    # 275 个测试全过
+node --test                    # 315 个测试全过
 node demo/simulate.mjs         # 10 项演示，用临时库，不碰真库
 node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 ```
@@ -201,7 +205,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 - 召回是词面驱动的：换个说法（「家在何方」对「住哪」）可能翻不到。
 - 单机单进程假设：多进程靠 `O_EXCL` 文件锁，不是分布式锁。
 - `stream.jsonl` 会存每一轮原话（单条截断 4000 字）。这是特性也是风险，见「隐私」。
-- 275 个测试覆盖的是核心路径，不是全覆盖。
+- 315 个测试覆盖的是核心路径，不是全覆盖。
 
 ## 隐私
 
