@@ -953,11 +953,14 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         if (args.confirm !== true) {
           return { ok: true, dryRun: true, id, title: card.title || '', note: '真归档请带 confirm:true' }
         }
+        let done = false
         try {
-          store.archive(id, { reason: clean(args.reason) || '', supersededBy: clean(args.superseded_by) || '' })
+          done = store.archive(id, { reason: clean(args.reason) || '', supersededBy: clean(args.superseded_by) || '' })
         } catch (err) {
           return { ok: false, id, error: '归档失败：' + (err?.message || String(err)) }
         }
+        // archive() 在「get 之后、archive 之内」卡被别的窗口挪走时返回 false 而不抛错：不查返回值就是假报成功（2026-11-28 复核 CONCERN）。
+        if (done === false) return { ok: false, id, error: '卡已不在活库（可能刚被别的窗口归档/删除）' }
         return { ok: true, id, archived: true, title: card.title || '' }
       },
     },
@@ -1038,7 +1041,9 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         const start = data?.shadowedRange?.start
         const end = data?.shadowedRange?.end
         // 宿主给了 range 或 summary 就是真折叠了一次：tokens 可能是 0 或没给，不能因此整段不留痕（2026-11-28 顺手）。
-        const folded = tokens > 0 || Number.isFinite(start) || Number.isFinite(end) || Boolean(data?.summary)
+        // seq 0–0 不是真折叠：宿主在某些事件里会给 0，`Number.isFinite(0)` 照样成立，会记一条假折叠（2026-11-28 复核 UNSURE）。
+        const hasRange = Number.isFinite(start) && start > 0
+        const folded = tokens > 0 || hasRange || (Number.isFinite(end) && end > 0) || Boolean(data?.summary)
         if (folded) {
           try {
             // 带上会话 id：账只归这一窗，别让另一个窗口的【刚被折叠】念别人压掉的那段（P3）。
