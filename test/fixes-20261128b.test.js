@@ -52,3 +52,13 @@ test('复核CONCERN：同一次折叠，【折叠交接】和【刚被折叠】�
   assert.match(text, /【刚被折叠】/)
   assert.doesNotMatch(text, /【折叠交接】/, '同一次折叠说两遍只是噪音')
 })
+
+test('复核CONCERN：同一份交接只念一轮，12h 窗口内不许每轮重复', () => {
+  const store = mk()
+  store.put({ id: 'h10', ...CARD })
+  store.appendHandover({ sid: 's1', lines: ['我刚被折叠：seq 1–5，约 1.2k token。'] })
+  const opts = { store, hot: [], briefs: [], catalog: [], catalogTotal: 0, totalCards: 1, sid: 's1', chainLines: 0 }
+  assert.match(renderSnapshot(opts), /【折叠交接】/, '第一次装配应该带上交接')
+  assert.doesNotMatch(renderSnapshot(opts), /【折叠交接】/, '同一份交接每轮都念，等于常驻噪声')
+})
+
