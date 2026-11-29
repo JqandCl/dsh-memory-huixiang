@@ -12,7 +12,7 @@
  */
 import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine } from './lib/store.js'
 import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, CARD_STATUSES } from './lib/recall.js'
-import { localDay, occasionDays, streamLeads } from './lib/stream.js'
+import { localDay, occasionDays, streamLeads, isPrivateSession } from './lib/stream.js'
 import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
 import { CHAIN_NOISE, CONTEXT_NAME, CONTEXT_ORDER, POLICY_NAME, POLICY_TEXT, SECTION_ORDER, renderSnapshot } from './lib/prompt.js'
@@ -1032,6 +1032,10 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
   ctx.on('session/event', (session, event) => {
     try {
       if (session?.id) lastSessionId = session.id
+      // 里屋（private.json）：私聊窗的对话原文一条都不落盘 —— 链、流水、折叠交接全跳过。
+      // 必须放在这里（handler 入口），不是放在 1084 那三条写入前：折叠交接在 compaction/summary 分支里更早发生，
+      // 它会把「最后几句原文」抄进 handover/，只堵后面三条等于没堵（2026-11-29）。
+      if (isPrivateSession(session, store)) return
       const type = event?.type || event?.kind
       const data = event?.data ?? event ?? {}
       const foldKey = String(session?.id || '')
