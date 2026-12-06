@@ -1,0 +1,56 @@
+name: 出问题了
+description: 用起来不对劲、报错、结果和预期不符
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        先说一句：如果你是在问「怎么用」，去 Discussions 里的「问答」更合适，这里只收故障。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 装的是哪个版本（package.json 里的 version，或 npm 上看到的版本号）
+      placeholder: 0.3.1
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      description: 系统 + Node 版本 + 跑在什么宿主里（DSH / Claude Code / 自己写的脚本）
+      placeholder: Android proot Ubuntu 24.04 / Node 24.22.1 / DSH 0.2.2
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 出了什么
+      description: 一句话说清现象。能贴报错原文就贴原文，别改写。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么复现
+      description: 从干净状态开始，按顺序写。写不清就说「只出现过一次」，也算信息。
+      placeholder: |
+        1. 在一个空目录里跑 ...
+        2. 写入 ...
+        3. 调用 hc_recall ...
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 你以为会发生什么 / 实际发生了什么
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关输出（可留空）
+      description: 注意先把路径里的用户名、密钥、私人内容删掉再贴。
+      render: shell
+    validations:
+      required: false
