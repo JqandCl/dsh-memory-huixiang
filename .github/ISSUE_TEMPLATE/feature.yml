@@ -1,0 +1,36 @@
+name: 想要个功能
+description: 用法上的想法、缺的能力、觉得别扭的地方
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么
+      description: 先说场景：什么时候用、现在卡在哪。比「希望加一个 XX 功能」有用得多。
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你想到的做法（可留空）
+      description: 有具体想法就写；没有也行，说清场景就够。
+    validations:
+      required: false
+  - type: textarea
+    id: workaround
+    attributes:
+      label: 现在你是怎么绕过去的（可留空）
+    validations:
+      required: false
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 这更接近哪一种
+      options:
+        - 少个能力（做不了某件事）
+        - 记忆准不准（该想起的没想起 / 想起的不该）
+        - 注入内容（太长、太吵、位置不对）
+        - 配置与安装
+        - 其他
+    validations:
+      required: true
