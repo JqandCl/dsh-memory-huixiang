@@ -2,7 +2,7 @@
 
 > 你的 AI 是不是每次开新对话就忘了你是谁？回响给它一块记得住你的记忆——存在你自己电脑里，不经过任何云端。
 
-0.2 预览版 · MIT · 零依赖 · 一条命令装上
+0.3 预览版 · MIT · 零依赖 · 一条命令装上
 
 ## 它解决什么
 
@@ -128,9 +128,10 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | 环节 | 做什么 | 落在哪 |
 | --- | --- | --- |
 | 写 | `hc_remember` 落一条卡，补边界、来源、标签；7 天内同一件事只补字段不新建 | `notes/<id>.md` |
+| 约 | 约定卡（`kind: commitment`）记欠着的事：谁欠、哪天到期、多久一次、怎么算结清；逾期单独算，拖得久的排最前，我欠的逾期 3 天以上进热卡 | 卡里的 `owed_by` / `due_at` / `verify_ref` 等 |
 | 存 | 艾宾浩斯式衰减：21 天掉一半，被想起变重，封顶 4；`pinned` 不衰减 | 卡里的 `weight` / `last_hit` |
 | 取 | `hc_recall` 按线索召回：触发词、分词权重、实体闸；没记过就 `not_found`，不硬凑 | 只读 |
-| 注入 | 每轮：钉住卡 + 热卡全文 + 便签 20 条 + 目录 130 条标题 + 因果链末 12 行；有没读过的折叠字条就附一条 | 上下文 |
+| 注入 | 每轮：钉住卡（首尾各一遍）+ 热卡全文 + 【未完成的约定】+ 便签 20 条 + 目录 130 条标题 + 因果链末 12 行；有没读过的折叠字条就附一条 | 上下文 |
 | 折 | 上下文被压缩时留一句交接：断在哪、最后一句是什么、原话去哪查；之后某一轮递一次 | `handover/<年月>.md` |
 | 档 | `hc_archive` 把用不上的卡收进归档：移出活库、索引留指针，仍可按线索搜到 | `archive/` |
 | 整理 | `hc_dream` 把同主题几件事归成一条 insight，保留来源；冲突并排不圆 | `ins-*` 卡 |
@@ -140,7 +141,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 
 | 工具 | 作用 | 必填 | 常用可选 |
 | --- | --- | --- | --- |
-| `hc_remember` | 写一条长期记忆 | `body` | `title` `kind` `tags` `source` `source_type` `condition` `valid_until` `quote` `pinned` `links` `aka` `supersedes` `conflict` |
+| `hc_remember` | 写一条长期记忆 | `body` | `title` `kind` `tags` `source` `source_type` `condition` `valid_until` `quote` `pinned` `links` `aka` `supersedes` `conflict` `owed_by` `due_at` `due_kind` `interval_days` `last_done_at` `verify_ref` |
 | `hc_recall` | 按线索翻库 / 按 id 取全文 | `cue` 或 `ids` | `limit` |
 | `hc_status` | 库有多少卡、热的哪几条、笔记几条、因果链多长 | — | — |
 | `hc_evidence` | 按关键词回查原话流水，返回行号、时间、原句 | `cue` | `limit` |
@@ -148,6 +149,16 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `hc_selfnote` | 写/读只给自己看的短笔记（上限 40 条） | — | `write` `last` |
 | `hc_dream` | 把最近同主题的几件事归成一条 insight | — | `dryRun` `lookbackDays` |
 | `hc_archive` | 把用不上的卡收进归档（默认只演练） | `id` | `reason` `superseded_by` `confirm` |
+
+## 这一版（0.3.0）新增了什么
+
+- **约定卡**：记欠着的事——谁欠、哪天到期、多久一次、怎么算结清。过了期限的单独摆出来，拖得最久的在前。
+- **注入里的【未完成的约定】**：分「已过期 / 我欠的 / 你说过的 / 没定日子 / 好久没做了」五栏，每栏有字数预算；条数可配（`unfinishedLimit`，默认 3，`0` = 关）。
+- **依据分五档**：你说的 / 一起定的 / 我说的 / 我提的 / 你让我代说的；和来源打架的当场拒。
+- **衰减按类型分档**：明白了什么 87 天、亲身碰上什么 23 天、归纳 50 天。
+- **钉住的卡首尾各放一遍**，读到最后不容易忘。
+
+修复清单和细节见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 配置
 
@@ -159,6 +170,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `hotLimit` | `3` | 注入几条热卡全文 |
 | `briefLimit` | `20` | 「大概记得」便签条数 |
 | `catalogLimit` | `130` | 「记忆目录」标题条数上限 |
+| `unfinishedLimit` | `3` | 【未完成的约定】每栏最多几条；`0` 整块不出现 |
 | `injectStyle` | `catalog` | 注入样式；填 `cover` 只列标题与钉住的卡，省约三成篇幅 |
 | `compressionLog` | 空 | 折叠日志路径；留空走 `$DSH_HOME/notes/compression.log` |
 | `healthScript` | 空 | 每日体检脚本；留空走 `$DSH_HOME/tools/hc-health.sh`（不存在就跳过） |
@@ -205,7 +217,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 - 召回是词面驱动的：换个说法（「家在何方」对「住哪」）可能翻不到。
 - 单机单进程假设：多进程靠 `O_EXCL` 文件锁，不是分布式锁。
 - `stream.jsonl` 会存每一轮原话（单条截断 4000 字）。这是特性也是风险，见「隐私」。
-- 315 个测试覆盖的是核心路径，不是全覆盖。
+- 540 个测试覆盖的是核心路径，不是全覆盖。
 
 ## 隐私
 
@@ -218,7 +230,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 
 - 显示名：**回响**（HuiXiang）；npm 包名：`dsh-memory-huixiang`。
 - 插件 id 仍是 `cyber-hippocampus`：用户配置里写的是 id，改它会让已有配置全部失效，所以只改显示名与包名。
-- 0.2 预览版，配置与工具参数还可能变。
+- 0.3 预览版，配置与工具参数还可能变。
 
 ## License
 
