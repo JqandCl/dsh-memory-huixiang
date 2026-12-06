@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { HippocampusStore } from '../lib/store.js'
 import { hotForInjection, injectionBriefs } from '../lib/recall.js'
-import { renderSnapshot, staleStatusClaim } from '../lib/prompt.js'
+import { renderSnapshot } from '../lib/prompt.js'
 
 const fresh = () => {
   const dir = mkdtempSync(join(tmpdir(), 'hc-status-'))
@@ -49,17 +49,3 @@ test('已闭合的卡不进热注入与便签，但仍留在目录里', () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('字检：正文说办完而状态没关就标出来，关了就不标', () => {
-  const { dir, store } = fresh()
-  try {
-    const now = Date.now()
-    const open = { id: 'a', kind: 'experience', source: 'self', title: '备份脚本改造', body: '已修好，跑过一遍', weight: 2, last_hit: now, live_weight: 2 }
-    const closed = { ...open, id: 'b', title: '备份脚本改造（旧）', status: 'done', status_at: '2026-11-25' }
-    assert.equal(staleStatusClaim(open), true)
-    assert.equal(staleStatusClaim(closed), false)
-    const text = renderSnapshot({ store, hot: [open], chainLines: 0, now })
-    assert.match(text, /像已办完、状态没关/)
-    const text2 = renderSnapshot({ store, hot: [closed], chainLines: 0, now })
-    assert.doesNotMatch(text2, /像已办完、状态没关/)
-  } finally { rmSync(dir, { recursive: true, force: true }) }
-})

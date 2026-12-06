@@ -263,11 +263,14 @@ test('去重命中时 tags 要并集回写（sess: 升 global: 不能白升）',
 
 test('按 id 续写：没传 valid_until / conflict 时不能被清空', async () => {
   const { tools, store } = await setup()
+  // 2026-12-05：原来写死 '2026-11-30'，过了那天就恒红——index.js:511 旧值可留 = 旧到期Ms > nowMs，
+  // 过期日期本来就不继承（设计如此）。改成相对未来日期，测的才是「续写不清空未过期有效期」。
+  const FUTURE = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)
   const r = await tools.get('hc_remember').execute({
-    id: 'keep-1', kind: 'knowledge', source: 'owner', body: '旧说法：值班在周三。', valid_until: '2026-11-30', conflict: true,
+    id: 'keep-1', kind: 'knowledge', source: 'owner', body: '旧说法：值班在周三。', valid_until: FUTURE, conflict: true,
   })
   await tools.get('hc_remember').execute({ id: r.id, kind: 'knowledge', source: 'owner', body: '旧说法：值班在周三（补一句）。' })
   const card = store.get('keep-1')
-  assert.equal(card.valid_until, '2026-11-30', '有效期不能被续写清掉')
+  assert.equal(card.valid_until, FUTURE, '有效期不能被续写清掉')
   assert.equal(card.conflict, true, 'conflict 标记不能被续写清掉')
 })

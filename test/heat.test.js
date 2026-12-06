@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DAY_MS, decayedWeight, rehearse, tierOf, rankCards } from '../lib/heat.js'
+import { DAY_MS, decayedWeight, rehearse, tierOf, tierOfCard, rankCards } from '../lib/heat.js'
 
 test('21 天正好掉一半', () => {
   const now = 1_000 * DAY_MS
@@ -21,7 +21,11 @@ test('分三档：热 / 温 / 冷，久不想起直接冷存', () => {
   assert.equal(tierOf(1, now, now), 'hot')
   assert.equal(tierOf(0.3, now, now), 'warm')
   assert.equal(tierOf(0.1, now, now), 'cold')
-  assert.equal(tierOf(2, now - 121 * DAY_MS, now), 'cold')
+  // 2026-12-05 批六：这一行原来直接传**没衰减过的** weight=2 配 121 天，靠的正是 coldAfterDays 那条天数判据。
+  // 那条判据在 21 天体系下从没生效过（40 档重量 × 2000 天 × 三个 kind + 367 张真卡，差异 0，见 test/cold-window.test.js），
+  // 换成 87/23/50 之后才会开始和重量判据打架，所以默认关掉了。结论不变：121 天没碰的卡仍然是冷的。
+  // 改的是测法（按真实调用方式先衰减再分档），不是结论。
+  assert.equal(tierOfCard({ weight: 2, last_hit: now - 121 * DAY_MS }, now), 'cold')
 })
 
 test('排序按此刻重量，不改原卡', () => {

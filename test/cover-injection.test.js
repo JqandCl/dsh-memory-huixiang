@@ -44,7 +44,22 @@ test('① 封面模式：目录整块换成一行封面，注入字符明显变�
   assert.ok(cover.length < normal.length - 500, `封面 ${cover.length} 字 vs 目录 ${normal.length} 字`)
 })
 
-test('① 环境变量也能切到封面模式（给线上 A/B 留口子）', () => {
+test('① 传了 style 就以传的为准：env 被盖过，生产路径永远走这条（保护性，改前就绿）', () => {
+  const store = setup()
+  const catalog = seed(store, 12)
+  const old = process.env.HC_INJECT_STYLE
+  try {
+    process.env.HC_INJECT_STYLE = 'cover'
+    const out = renderSnapshot({ store, catalog, catalogTotal: catalog.length, briefs: [], hot: [], style: 'catalog' })
+    assert.ok(out.includes('【记忆目录'), '显式传 catalog 时 env=cover 不该生效')
+    assert.ok(!out.includes('【记忆封面'), '显式传 catalog 时不该出现封面行')
+  } finally {
+    if (old === undefined) delete process.env.HC_INJECT_STYLE
+    else process.env.HC_INJECT_STYLE = old
+  }
+})
+
+test('① 环境变量也能切到封面模式（只在调用方不传 style 时生效，生产路径用不到）', () => {
   const store = setup()
   const catalog = seed(store, 12)
   const old = process.env.HC_INJECT_STYLE

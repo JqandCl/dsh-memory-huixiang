@@ -176,7 +176,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `maxWeight` | `4` | 封顶 |
 | `hotAt` | `0.55` | 到这个数算热（会被注入） |
 | `warmAt` | `0.18` | 到这个数算温（只在召回时出现） |
-| `coldAfterDays` | `120` | 这么久没想起就冷存（仍然可搜） |
+| `coldAfterDays` | `Infinity`（默认关） | 这么久没想起就冷存（仍然可搜）；默认关的理由见 `lib/heat.js` 顶部注释 |
 | `pinWeight` | `4` | `pinned` 卡的常温重量：不衰减、不看闲置 |
 | `dedupeWindowMs` | `604800000`（7 天） | 写侧去重窗口 |
 | `floorFromWeight` | `3.2`（被覆盖成 `2.5`） | 原始重量到这条线算「底线级」 |

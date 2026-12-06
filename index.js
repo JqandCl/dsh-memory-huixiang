@@ -10,8 +10,9 @@
  *   ⑥ 人格连续（BV1dDxC67Ep3）：底色 + 当前状态分开存，状态变更留史
  *   ⑦ 关系细节（BV1dDxC67Ep3）：知识/经历分开，矛盾保留，来源与有效期都标
  */
-import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine } from './lib/store.js'
-import { hotForInjection, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, CARD_STATUSES } from './lib/recall.js'
+import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine, BASIS, BASIS_CONFLICT, OWED_BY, KINDS, DUE_KINDS, checkCommitment, 归一期限, DUE_AT_ERR } from './lib/store.js'
+import { pickUnfinished, pickOverdueForHot } from './lib/prompt.js'
+import { hotForInjection, reserveHotSeat, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, CARD_STATUSES } from './lib/recall.js'
 import { localDay, occasionDays, streamLeads, isPrivateSession } from './lib/stream.js'
 import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
@@ -31,6 +32,26 @@ export const inject = ['tools']
 const TEXT = (schema) => ({ schema, render: (_a, v) => [{ type: 'text', text: JSON.stringify(v, null, 1) }] })
 const OUT = TEXT({ type: 'object' })
 const clean = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '')
+// 期限入参的三态判定（2026-12-06 第四轮，复核 B3）：undefined / null / 空串 / 纯空格＝「没写」，
+// 其余一律要过 归一期限。不能拿 clean() 当前置门——它把数字时间戳也变成 ''，于是同一个坏值
+// 新建路径拒（走 checkCommitment）、去重路径吞（被判成没写），两条路各说各话、还静默。
+const 传了期限 = (v) => v !== undefined && v !== null && String(v).trim() !== ''
+// 三态键（2026-12-06 第七轮，DS M1）：幂等键不能把「没传」和「传空串」压成一个值。
+// 写侧对 status/status_note/condition/source_date/supersedes 这些字段是严格三态——
+// undefined＝沿用旧值、''＝清空、别的值＝改写。压平了，想清空的那次写入会被当成重试吞掉。
+const 三态键 = (v) => (v === undefined ? '\u0000undef' : String(v ?? '').trim())
+// created 入参的形状判定（2026-12-06 第七轮，千问 M1）：与 due_at 同一口径，两条写入路径共用这一份。
+// 以前只有主路径判，去重分支既不判也不提示（数字被 clean 抹成 '' 就当没传），同一个坏值两条路两种说法。
+const CREATED_ERR = 'created 要写 ISO 时间串（例 2026-11-01T00:00:00.000Z）；数字时间戳和随便一句话都不会被当成成卡时间'
+const created入参错 = (v) => (v === undefined ? null : (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? null : CREATED_ERR))
+// 约定卡四条约定期字段（3.2 C4，2026-12-06）：两个工具层判据共用一份清单——
+// 「哪些字段只在约定卡上有意义」。写两遍就会有一条路漏判，前几批栽过。
+const 约定字段们 = (args) => ['due_kind', 'interval_days', 'last_done_at', 'verify_ref'].filter((k) => args[k] !== undefined && args[k] !== null && String(args[k]).trim() !== '')
+const 期限入参错 = (v) => {
+  if (v === undefined || v === null) return null
+  if (typeof v === 'string' && v.trim() === '') return null
+  return 归一期限(v) ? null : DUE_AT_ERR
+}
 // 短 id 解析（2026-11-21 三合一复核 B1）：便签行给的是 [xxxx] 尾 4 位，hc_recall 一直认，remember 也得认。
 // 以前 supersedes 直接 store.get(完整 id)，抄了尾 4 位就查不到、被 continue 静默跳过：新卡写进去了，
 // 旧卡还活着，钉住的底线卡（本名/忌口/删除规矩）每轮继续注入旧话。
@@ -216,6 +237,8 @@ export async function apply(ctx, config = {}) {
 const briefLimit = countOr(config.briefLimit, 20)
 // 目录那一层的条数上限（2026-11-19 主人定 A 案）：原来写死 200，179 张就把 9000 字符预算吃到 98.7%；默认收到 130，余量回到 ~900。
 const catalogLimit = countOr(config.catalogLimit, 130)
+// 未完成约定两栏（2026-12-05，3.0 ①）：默认最多 3 条，0＝真关（不是「用默认」）。与 briefLimit 同一套 countOr 写法。
+const unfinishedLimit = countOr(config.unfinishedLimit, 3)
 // ① 注入样式（2026-11-25，0.2.0）：catalog＝照旧摊 130 条目录；cover＝只给一行「域×条数+最新标题」。
 // 默认 catalog 保持线上行为不变；切 cover 要主人自己定（会少掉可浏览的标题清单）。
 const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
@@ -339,6 +362,16 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     }
     // 三态：传了合法值才写；没传/乱传就沿用旧卡（续写）或不写（新建），绝不替调用方猜。
     const 本次sourceType = SOURCE_TYPES.has(args.source_type) ? args.source_type : undefined
+    // basis 五档（2026-12-05，3.0 ④）：坏值直接拒，别默默丢——静默丢掉一条依据，等于这张卡的来历永远查不出来。
+    if (args.basis !== undefined && clean(args.basis) && !BASIS.includes(clean(args.basis))) {
+      return { ok: false, error: 'basis 只能是 ' + BASIS.join(' / ') }
+    }
+    const 本次basis = BASIS.includes(clean(args.basis)) ? clean(args.basis) : undefined
+    // owed_by（2026-12-05，3.0 ①）：坏值当场拒，不静默丢——丢掉一条约定欠谁的，这张卡就成了永远结不掉的暗账。
+    if (args.owed_by !== undefined && clean(args.owed_by) && !OWED_BY.includes(clean(args.owed_by))) {
+      return { ok: false, error: 'owed_by 只能是 owner / self（owner＝他欠你，self＝你欠他）' }
+    }
+    const 本次owedBy = OWED_BY.includes(clean(args.owed_by)) ? clean(args.owed_by) : undefined
     // id 直接进文件名，别让它穿出 notes 目录。
     const wantId = clean(args.id)
     // 与 store 层同口径（含 Unicode，归纳卡 id 形如 ins-体检-abc123）。两层白名单打架会让归纳卡永远续写不了（2026-11-21 B7）。
@@ -348,15 +381,24 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     // 幂等键＝「同一次请求」的指纹：所有会改变写入结果的入参都进去。
     // 只拿 body 做键会误杀——同一个 body 补上 pinned/source 是「升级这张卡」，不是重试，得走正常去重路径把字段并进去。
     const 幂等键 = JSON.stringify([
-      body, clean(args.kind), clean(args.source), clean(args.source_type),
-      tags.slice().sort(), clean(args.title), clean(args.condition), clean(args.valid_until),
-      clean(args.source_date), clean(args.quote), clean(args.supersedes),
+      body, 三态键(args.kind), 三态键(args.source), 三态键(args.source_type), 三态键(args.basis), 三态键(args.owed_by),
+      tags.slice().sort(), 三态键(args.title), 三态键(args.condition), 三态键(args.valid_until),
+      三态键(args.source_date), 三态键(args.quote), 三态键(args.supersedes),
+      // 日期也进键（2026-12-06，复核观察附带 b）：以前同 body 10 分钟内补写 due_at 会被当成重试吞掉，
+      // 期限写了等于没写；这两个字段现在真的会改变写入结果。
+      三态键(args.created), 三态键(args.due_at),
+      // 四条约定期字段也进键（3.2 C4，2026-12-06）：口径同 due_at——会改变写入结果的入参都得在键里，
+      // 不然同 body 十秒内补 due_kind / verify_ref 会被当重试吞掉，回了 ok 但磁盘没变。
+      三态键(args.due_kind), 三态键(args.verify_ref), 三态键(args.last_done_at),
+      Number.isFinite(Number(args.interval_days)) && Number(args.interval_days) > 0 ? Number(args.interval_days) : null,
       // 状态也进幂等键：同一段正文 10 分钟内补上 status 是「更新这件事的状态」，不是重试（2026-11-28 必修⑨）。
-      clean(args.status), clean(args.status_note),
+      三态键(args.status), 三态键(args.status_note),
       typeof args.pinned === 'boolean' ? args.pinned : null,
       typeof args.conflict === 'boolean' ? args.conflict : null,
       Array.isArray(args.aka) ? [...args.aka].sort() : null,
-      Array.isArray(args.links) ? [...args.links].sort() : null,
+      // links 不排序进键（2026-12-06 混元 C2）：键排序、落盘保序，同一组链换个顺序重发会被判成
+      // 「同一次写入的重试」，回 ok:true 而落盘一点没变——成功但不生效。键跟落盘同口径（clean + 截到 10 条）。
+      Array.isArray(args.links) ? args.links.map(clean).filter(Boolean).slice(0, 10) : null,
     ])
     // 2026-11-20 复核补（QQ 分身）：conflict:true 原来整个排除在幂等外，可「标矛盾」恰恰最容易超时重发。
     // 改成也进幂等，只是命中时不加权重——矛盾记忆不该因为重试越写越重。（下面两处同形条件管的是去重和建议，不动。）
@@ -367,7 +409,9 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         // 卡的时间戳也被推老过（测试的 age()、或有人手改 last_write）就说明这不是「刚写过的重试」，
         // 幂等只在「卡确实还是刚写的那张」时成立。否则「8 天前记过同一句」会被当成重试吞掉。
         const 卡时 = Number(原卡?.last_write || 0) || Date.parse(原卡?.created || '') || 0
-        if (原卡 && Date.now() - 卡时 <= IDEM_TTL_MS) {
+        // 卡已经被接替/过期了，这次就不是「刚写过的那张的重试」（2026-12-06 第七轮，Kimi）：
+        // 命中还把死卡 id 递回去，调用方以为写成功了，再去找那张卡啥也查不到。删键，走正常路径重写。
+        if (原卡 && !isDead(原卡, Date.now()) && Date.now() - 卡时 <= IDEM_TTL_MS) {
           // 同一个请求再来一次：不新建，但**权重照加**——「又说了一遍」这件事本身是证据，
           // 不加的话账本会被重试稀释（旧契约：窗口内同一件事再记一次要变重）。
           const 是冲突卡 = args.conflict === true
@@ -408,16 +452,57 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       }
       if (dupe) {
         // kind 三态：没传就保留旧卡的（以前这里缺省成 experience，会把 knowledge 卡改成 experience）。
-        const kind = args.kind === 'knowledge' || args.kind === 'insight' || args.kind === 'experience' ? args.kind : dupe.kind
+        // 传了但不在 KINDS 里当场拒（2026-12-06 第三家 #5）：status / basis / owed_by 都是这个口径，
+        // 只有 kind 静默回退，等于「写成功了但写的是别的 kind」。空串仍算没传。
+        const 要改kind = clean(args.kind) !== ''
+        if (要改kind && !KINDS.includes(clean(args.kind))) return { ok: false, error: `kind 只能是 ${KINDS.join(' / ')}` }
+        const kind = 要改kind ? clean(args.kind) : dupe.kind
         const aka = Array.isArray(args.aka) ? args.aka.map(clean).filter(Boolean) : []
         const quote = clean(args.quote)
         const validUntil = clean(args.valid_until)
+        // 旧链可能残留已删卡的 id（remove 只把卡挪进 trash，不清别人 links 里那条指向）。
+        // 并集前先过存在性（2026-12-06，修只读复核观察 B）：那是旧账，不该让今天这次正常写入失败——
+        // 更不能悄悄改，丢了几条要写进 note；显式传进来的坏链仍由 store.put 拦（那是明确要连）。
+        const 旧链原 = Array.isArray(dupe.links) ? dupe.links : []
+        const 旧链 = 旧链原.filter((id) => store.get(id))
+        const 掉链 = 旧链原.length - 旧链.length
+        // 期限只属于约定卡（2026-12-06，复核观察 ②）：这条分支以前不判 kind，知识卡也会被写 due_at。
+        // 这条分支以前既不判 created 也不判 basis 与 source 的矛盾，同一个坏值主路径拒、这里静默吞。
+        // 第七轮（千问 M1 / 豆包 #2 / 混元 C4 / Kimi MUST）把两道判据都提到这里，两条路一套话。
+        const 创建错 = created入参错(args.created)
+        if (创建错) return { ok: false, error: 创建错 }
+        // 来源只往上升：主人亲口说过，就再也不能退回 self。判定要在冲突校验之前，用的是「这次写完的 source」。
+        const 去重src = args.source === 'owner' ? 'owner' : (dupe.source || 'self')
+        if (本次basis && (BASIS_CONFLICT[去重src] || []).includes(本次basis)) {
+          return { ok: false, error: 'basis=' + 本次basis + ' 与 source=' + 去重src + ' 矛盾：' + (去重src === 'self' ? '本鲸自己推的卡不可能出自他口；两个人一起定的用 joint_agreement' : '主人的原话不可能是我说的或我提的；他要我代说用 delegated_narration') }
+        }
+        const 期限错 = 期限入参错(args.due_at)
+        if (传了期限(args.due_at) && kind !== 'commitment') {
+          return { ok: false, error: 'due_at 只给约定卡用（kind: commitment）；这张是 ' + kind + '，期限字段对它没有意义' }
+        }
+        // 形状这条分支也得判（2026-12-06 第三轮，复核观察④）：它不走 checkCommitment，
+        // 坏形状会一路进到 store.put 抛异常，工具层就变成 throw 而不是 ok:false。
+        // 第四轮补 B3：判定换成 期限入参错，数字时间戳不再被 clean() 挡成「没写」而静默吞掉。
+        if (期限错) return { ok: false, error: 期限错 }
+        // 约定卡四个新字段（3.2 C4，2026-12-06）只在约定卡上有意义：与 due_at 同口径，
+        // 知识卡带「期限类型 / 验法」是数据脏，不是多写了点东西。两条写入路径同一句话。
+        const 传了约定字段 = 约定字段们(args)
+        if (传了约定字段.length && kind !== 'commitment') {
+          return { ok: false, error: 传了约定字段.join(' / ') + ' 只给约定卡用（kind: commitment）；这张是 ' + kind + '，约定字段对它没有意义' }
+        }
+        // 链接上限 10 条：新链在前，多出来的被 slice 丢掉，丢了几条要写进 note（2026-12-06，复核观察 ⑤）。
+        const 并集 = Array.isArray(args.links) && args.links.length
+          ? [...new Set([...args.links.map(clean).filter(Boolean), ...旧链])]
+          : 旧链
+        const 截断 = 并集.length - 10 > 0 ? 并集.length - 10 : 0
         const upgraded = {
           ...dupe,
           kind,
-          // 来源只往上升：主人亲口说过，就再也不能退回 self。
-          source: args.source === 'owner' ? 'owner' : dupe.source,
+          source: 去重src,
           ...(本次sourceType ? { source_type: 本次sourceType } : {}),
+          ...(本次basis ? { basis: 本次basis } : {}),
+          // owed_by 同样三态：没传就保留旧卡的，别把「谁欠」抹掉。
+          ...(本次owedBy ? { owed_by: 本次owedBy } : {}),
           aka: aka.length ? [...new Set([...(dupe.aka || []), ...aka])].slice(0, 5) : dupe.aka,
           quote: quote || dupe.quote,
           // 有效期：不传就保留旧卡的；显式传空串才清掉（以前这里两行重复，后一行把旧值抹成空）。
@@ -429,10 +514,21 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           // tags 要并集：以前不回写，先按 sess:/ws: 记、后确认该升 global: 时会白升（复核实测）。
           tags: tags.length ? [...new Set([...(dupe.tags || []), ...tags])] : dupe.tags,
           title: dupe.title || title,
-          // 去重命中时若带了 links，并进去（别把新说的关系丢掉）。
-          links: Array.isArray(args.links) && args.links.length
-            ? [...new Set([...(dupe.links || []), ...args.links.map(clean).filter(Boolean)])].slice(0, 10)
-            : (dupe.links || []),
+          // 去重命中时若带了 links，并进去（别把新说的关系丢掉）。新传的排前面
+          // （2026-12-06，复核观察 ②）：以前旧链在前，旧链满 10 条时新加的边会被 slice 静默截掉。
+          links: 并集.slice(0, 10),
+          // 去重命中时改写期限也要落（2026-12-06）：幂等键修好之后，同 body 补 due_at 会走到这条分支，
+          // 以前这里只用 ...dupe，期限改了等于没改。created 不走这条 —— 成卡时间一写定就不漂。
+          ...(typeof args.due_at === 'string' && clean(args.due_at) ? { due_at: clean(args.due_at) } : {}),
+          // 四条约定期字段跟 due_at 同一条路透传（3.2 C4）：去重命中时补 due_kind / verify_ref 也要落，
+          // 不传就 ...dupe 带着走。空串＝没传（不是「清空」），坏形状在 store.checkCommitment 拒。
+          ...(typeof args.due_kind === 'string' && clean(args.due_kind) ? { due_kind: clean(args.due_kind) } : {}),
+          ...(Number.isFinite(Number(args.interval_days)) && Number(args.interval_days) > 0 ? { interval_days: Number(args.interval_days) } : {}),
+          ...(typeof args.last_done_at === 'string' && clean(args.last_done_at) ? { last_done_at: clean(args.last_done_at) } : {}),
+          ...(typeof args.verify_ref === 'string' && clean(args.verify_ref) ? { verify_ref: clean(args.verify_ref) } : {}),
+          // kind 从约定卡降成别的（2026-12-06 第七轮，千问 C2 / Kimi）：旧 due_at 不清就留在这张卡上，
+          // 字段语义被污染。逾期栏只认 commitment，所以它不会进栏，但数据脏了——清了才算真降级。
+          ...(kind !== 'commitment' ? { due_at: '', due_kind: '', interval_days: undefined, last_done_at: '', verify_ref: '' } : {}),
           // 命中也是一次「写这条」：把窗口推到现在，但它不是「被想起」，不动 last_hit 之外的语义。
           last_write: Date.now(),
         }
@@ -440,7 +536,13 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         const 去重边界 = boundaryDefaults(upgraded.source, upgraded.condition, upgraded.valid_until)
         upgraded.condition = 去重边界.condition
         upgraded.valid_until = 去重边界.validUntil
-        store.put(upgraded)
+        // store 层的判据（约定卡三条、往返校验、id 白名单）会 throw；工具层要的是 ok:false 加一句人话，
+        // 不是「执行失败」（2026-12-06 第七轮，第三家 #1 / DS C2 / 千问 C4：三份报告在同一处撞到）。
+        try {
+          store.put(upgraded)
+        } catch (e) {
+          return { ok: false, error: String(e?.message || e) }
+        }
         const touched = store.touch(dupe.id, Date.now(), 'dedupe', { dedupeMs: 60_000 }) || store.get(dupe.id)
         idemSet(幂等键, { id: dupe.id, at: Date.now() })
         logOp({ op: 'dedupe', id: dupe.id, idem: 幂等键, sim: 冗余相似度 ?? null })
@@ -461,6 +563,11 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
               ? `库里已有同一件事的卡（${dupe.title || dupe.id}，相似度 ${冗余相似度}），这次没带来新信息，拦下没新建`
               : `窗口内同一件事已记过（${dupe.title || dupe.id}），只补字段+加权重，没新建`,
             去重边界.note,
+            掉链 ? `旧链里有 ${掉链} 条指向已删的卡，已跳过（要重新连就显式传 links）` : '',
+            截断 ? `链接最多留 10 条，这次多出的 ${截断} 条没写进去（先连最要紧的那几条）` : '',
+            args.created !== undefined && String(args.created).trim() !== '' && String(dupe.created || '').slice(0, 10) !== String(args.created).slice(0, 10)
+              ? `这次传的 created 没生效：成卡时间沿用 ${String(dupe.created || '').slice(0, 10)}（时间一写定就不漂）`
+              : '',
           ].filter(Boolean).join('；'),
         }
       }
@@ -504,6 +611,11 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     // 三态：不传 source 就保留旧卡的（以前缺省成 self，会悄悄把「主人亲口」降级，
     // 再叠加下面的 30 天临时情报规则，主人的话会在 30 天后静默失效——13:20 复核实测）。
     const src = args.source === undefined ? (prev?.source === 'owner' ? 'owner' : 'self') : (args.source === 'owner' ? 'owner' : 'self')
+    // source 与 basis 不许互相打架（2026-12-05 关三复核提出）：source=self 却写「他说的」，
+    // 注入时行首标「本鲸推的」、行尾标〔他说〕，同一行自相矛盾。只拦真矛盾的两组（表在 store.js）。
+    if (本次basis && (BASIS_CONFLICT[src] || []).includes(本次basis)) {
+      return { ok: false, error: 'basis=' + 本次basis + ' 与 source=' + src + ' 矛盾：' + (src === 'self' ? '本鲸自己推的卡不可能出自他口；两个人一起定的用 joint_agreement' : '主人的原话不可能是我说的或我提的；他要我代说用 delegated_narration') }
+    }
     let nextCondition = args.condition === undefined ? (prev?.condition || '') : clean(args.condition)
     // 复活时「今天到期」的旧值也要清：那是上一轮被接替时盖的戳，不清明天又死。
     // 判据：还没到期、且不是「纯日期＝今天」的那种戳，才继承旧值（时刻式今天晚些到期的照旧留着）。
@@ -530,13 +642,53 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         场合说明 = `样本不足（原话里只见过 ${days.length} 个场合 < 3），先当临时情报，${nextValidUntil} 到期；多碰到几次再升成长期`
       }
     }
-    const card = store.put({
+    // kind 传了非法值当场拒，不再静默回退（2026-12-06 第三家 #5；与 status / basis / owed_by 同口径）。
+    // 空串＝没传（沿用旧卡或新建时默认 experience），这是既有三态口径，不动。
+    const 给了kind = clean(args.kind) !== ''
+    if (给了kind && !KINDS.includes(clean(args.kind))) return { ok: false, error: `kind 只能是 ${KINDS.join(' / ')}` }
+    const 目标kind = 给了kind ? clean(args.kind) : (prev?.kind || 'experience')
+    // 约定判据再判一次（2026-12-05，3.0 ①）：store.put 抛出来的错在工具层会变成「执行失败」，
+    // 这里判能把话直接说成人话。判据只有一份（store.checkCommitment），别在这儿另抄一套。
+    // created 照 due_at 的口径判（2026-12-06，复核观察附带 a）：以前非法值静默回退成「现在」，
+    // 调用方以为写成了那天。一个拒一个吞，等于两条日期字段各说各话。
+    // 第七轮（千问 M1）：判据搬到 created入参错，与去重分支共用一份，两处不再各写一遍。
+    const 创建错2 = created入参错(args.created)
+    if (创建错2) return { ok: false, error: 创建错2 }
+    // 期限只属于约定卡（2026-12-06，复核观察 ②）：这条路径以前不判 kind，知识卡也会被写上 due_at。
+    // 第四轮（B3）：与去重分支共用 期限入参错，两条路上的三态与坏值判定只剩一份。
+    const 期限错 = 期限入参错(args.due_at)
+    if (传了期限(args.due_at) && 目标kind !== 'commitment') {
+      return { ok: false, error: 'due_at 只给约定卡用（kind: commitment）；这张是 ' + 目标kind + '，期限字段对它没有意义' }
+    }
+    if (期限错) return { ok: false, error: 期限错 }
+    // 约定卡四个新字段（3.2 C4，2026-12-06）只在约定卡上有意义：与 due_at 同口径。
+    const 传了约定字段 = 约定字段们(args)
+    if (传了约定字段.length && 目标kind !== 'commitment') {
+      return { ok: false, error: 传了约定字段.join(' / ') + ' 只给约定卡用（kind: commitment）；这张是 ' + 目标kind + '，约定字段对它没有意义' }
+    }
+    // 四个新字段也交给 checkCommitment（3.2 C4）：判据只有一份（lib/store.js），工具层只负责把
+    // 抛出来的错变成人话——这里带上是为了拿到 ok:false 而不是「执行失败」。
+    const 约定问题 = checkCommitment({ kind: 目标kind, owed_by: 本次owedBy, body, status: args.status, status_note: args.status_note, due_at: args.due_at, due_kind: args.due_kind, interval_days: args.interval_days, last_done_at: args.last_done_at, verify_ref: args.verify_ref }, prev)
+    if (约定问题) return { ok: false, error: 约定问题 }
+    // links 上限 10 条要说话（2026-12-06 第十轮，A 第二件）：去重路那边有截断提示，主路原来直接 slice，
+    // 传 11 条时第 11 条静默消失、note 一个字不提，调用方以为连上了。两条路同一口径：新链在前、只留 10 条。
+    const 要连的 = Array.isArray(args.links) ? [...new Set(args.links.map(clean).filter(Boolean))] : null
+    const 链接截断 = 要连的 && 要连的.length > 10 ? 要连的.length - 10 : 0
+    // store.put 会 throw（约定卡三条、往返校验、id 白名单）。工具层要 ok:false + 人话，不要「执行失败」
+    // （2026-12-06 第七轮，第三家 #1 / 千问 C4：报告分别在两处撞到，其实这条路径一路都是裸的）。
+    let card
+    try {
+      card = store.put({
       ...(prev || {}),
       id,
       // kind / tags 也是三态：续写不传就继承旧卡（以前会清空 tags、把 knowledge 改成 experience）。
-      kind: args.kind === 'knowledge' || args.kind === 'insight' || args.kind === 'experience' ? args.kind : (prev?.kind || 'experience'),
+      kind: 目标kind,
       source: src,
       ...(本次sourceType ? { source_type: 本次sourceType } : (prev?.source_type ? { source_type: prev.source_type } : {})),
+      // basis 同样是三态：没传就继承旧卡，别把已有的依据抹掉。
+      ...(本次basis ? { basis: 本次basis } : (prev?.basis ? { basis: prev.basis } : {})),
+      // owed_by 三态（2026-12-05，3.0 ①）：续写约定卡不传就别把「谁欠」抹了。
+      ...(本次owedBy ? { owed_by: 本次owedBy } : (prev?.owed_by ? { owed_by: prev.owed_by } : {})),
       tags: Array.isArray(args.tags) ? tags : (prev?.tags || []),
       aka: Array.isArray(args.aka) ? args.aka.map(clean).filter(Boolean).slice(0, 5) : (prev?.aka || []),
       // （tags 见上面三态；这里不动。）
@@ -550,16 +702,34 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       ...statusFields(args, prev),
       condition: nextCondition,
       source_date: args.source_date === undefined ? (prev?.source_date || '') : clean(args.source_date),
+      // 成卡时间与期限可写（2026-12-06，修只读复核观察 A）：以前工具层收不到这两个字段，
+      // 「补写三天前答应的事」只能落成今天的卡、兜底从现在算。三态：不传就继承，
+      // 优先级仍由 store.put 统一裁（prev.created 先于传入值，due_at 非法会在那边抛）。
+      ...(args.created !== undefined ? { created: clean(args.created) } : {}),
+      // due_at 空串等于没传（2026-12-06，复核观察 ③）：以前空串会覆盖成 ''，store 的兜底立刻按 created+100 重算，
+      // 「想去掉期限」变成了「换了个期限」，还返回 ok。3.2 定的是「不给 none 这个口子」：
+      // 不想要这条约定了，写 status_note 以「放下:」开头再 hc_archive，别把卡改成没类型。
+      // 注意 created 不是这个口径：它没有「清空」语义，空串在 created入参错 那里当场拒。
+      ...(typeof args.due_at === 'string' && clean(args.due_at) ? { due_at: clean(args.due_at) } : {}),
+      // 四条约定期字段（3.2 C4）：三态同 due_at——不传就继承旧的（...(prev) 已经带来），空串等于没传。
+      // due_kind 是这张卡的类型，写成空串没有「变成没类型」的意思，所以只认三个合法值。
+      ...(typeof args.due_kind === 'string' && clean(args.due_kind) ? { due_kind: clean(args.due_kind) } : {}),
+      ...(Number.isFinite(Number(args.interval_days)) && Number(args.interval_days) > 0 ? { interval_days: Number(args.interval_days) } : {}),
+      ...(typeof args.last_done_at === 'string' && clean(args.last_done_at) ? { last_done_at: clean(args.last_done_at) } : {}),
+      ...(typeof args.verify_ref === 'string' && clean(args.verify_ref) ? { verify_ref: clean(args.verify_ref) } : {}),
       supersedes: args.supersedes === undefined ? (prev?.supersedes || '') : clean(args.supersedes),
       // 显式因果边（2026-11-16）：只在写卡时明确给的才连，不传就保留旧值。
-      links: Array.isArray(args.links) ? args.links.map(clean).filter(Boolean).slice(0, 10) : (prev?.links || []),
+      links: 要连的 ? 要连的.slice(0, 10) : (prev?.links || []),
       quote: clean(args.quote) || (prev && prev.quote) || '',
       // pinned：主人定的底线卡，不衰减、永远算热；一旦钉上就不容易解开（要解就显式传 false）。
       pinned: typeof args.pinned === 'boolean' ? args.pinned : Boolean(prev?.pinned),
       weight: prev ? prev.weight : heat.initialWeight,
       last_hit: Date.now(),
       last_write: Date.now(),
-    })
+      })
+    } catch (e) {
+      return { ok: false, error: String(e?.message || e) }
+    }
     // 版本链：旧卡不判死、不标矛盾，只变「已过期」并记下被谁接上，原话留着可回查。
     // 真矛盾才由调用方显式传 conflict: true。
     // 复活时把接替者那边的 supersedes 解开，别留一条指向活卡的单向死链（13:20 复核：轻）。
@@ -569,7 +739,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         if (!killer?.supersedes) continue
         const left = String(killer.supersedes).split(',').map((s) => s.trim()).filter((s) => s && s !== card.id)
         if (left.length === String(killer.supersedes).split(',').filter((s) => s.trim()).length) continue
-        store.put({ ...killer, supersedes: left.join(',') })
+        // 新卡已经落盘了，解链失败不能把整次写入掀翻：跳过这一条，别留单向死链就算完成。
+        try { store.put({ ...killer, supersedes: left.join(',') }) } catch { /* 下轮 rehearse 还能清 */ }
       }
     }
     const 没接上 = []
@@ -590,12 +761,17 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         if (!old) { 没接上.push(ref); continue }
         const links = String(old.superseded_by || '').split(',').map((s) => s.trim()).filter(Boolean)
         if (!links.includes(card.id)) links.push(card.id)
-        store.put({
-          ...old,
-          valid_until: todayStr,
-          superseded_by: links.join(','),
-          conflict: args.conflict === true ? true : old.conflict === true,
-        })
+        try {
+          store.put({
+            ...old,
+            valid_until: todayStr,
+            superseded_by: links.join(','),
+            conflict: args.conflict === true ? true : old.conflict === true,
+          })
+        } catch (e) {
+          // 新卡已落，旧卡没接上要让人看见（2026-12-06 第七轮，第三家 #1）：以前这里直接抛，整次写入报失败。
+          没接上.push(oldId + '（接替标记没写上：' + String(e?.message || e) + '）')
+        }
       }
     }
     idemSet(幂等键, { id: card.id, at: Date.now() })
@@ -611,6 +787,12 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     if (场合说明) notes.push(场合说明)
     if (增量来源) notes.push(`这是增量：补的是「${增量来源.title || 增量来源.id}」（${增量来源.id}），正文已标「补：」`)
     if (合并建议) notes.push(合并建议)
+    // 成卡时间不漂：续写时传了新 created，note 要说清没生效（2026-12-06，复核观察 ⑥）。
+    if (clean(args.created) && String(card.created || '').slice(0, 10) !== clean(args.created).slice(0, 10)) {
+      notes.push(`这次传的 created 没生效：成卡时间沿用 ${String(card.created || '').slice(0, 10)}（时间一写定就不漂）`)
+    }
+    // 链被截断也要说（2026-12-06 第十轮，A 第二件）：与去重路的 截断 提示同一口径，只是主路原来没这句。
+    if (链接截断) notes.push(`links 传了 ${要连的.length} 条，只留前 10 条（新链在前），后面 ${链接截断} 条没有写`)
     return {
       ok: true,
       id: card.id,
@@ -633,12 +815,20 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         properties: {
           body: { type: 'string', description: '记忆正文，一到三句。写「谁说了什么、什么时候、为什么重要」。' },
           title: { type: 'string', description: '一句话标题，省略就取正文第一行。' },
-          kind: { type: 'string', enum: ['experience', 'knowledge', 'insight'] },
+          kind: { type: 'string', enum: KINDS, description: 'knowledge＝明白了什么 / experience＝亲身碰上什么 / insight＝归纳 / commitment＝约定（欠着的事，必须给 owed_by 并在正文写「结清＝看过（…）」这种可判定事件）。' },
+          owed_by: { type: 'string', enum: OWED_BY, description: '只给约定卡：谁欠谁。owner＝他欠你，self＝你欠他。必填、不猜默认值。' },
           source: { type: 'string', enum: ['owner', 'self'], description: '主人亲口说的用 owner，本鲸自己推的用 self。' },
           source_type: { type: 'string', enum: ['owner-said', 'evidence-found', 'no-evidence'], description: '来源类型：主人亲口 / 找到证据 / 没证据的推断；不填＝按 source 字段推断（不写该字段，老卡照旧）。' },
+          basis: { type: 'string', enum: BASIS, description: '依据五档（3.0）：user_statement＝他说的 / joint_agreement＝一起定的 / assistant_narration＝我说的 / assistant_proposal＝我提的（提议，他没答应）/ delegated_narration＝他让我代说的。不填＝按 source 推断（owner→他说的，self→我说的），不写这个字段。' },
           tags: { type: 'array', items: { type: 'string' }, description: '两三个词，召回靠它。' },
           aka: { type: 'array', items: { type: 'string' }, maxItems: 5, description: '别名：主人亲口用过的叫法（最多 5 个）。只收原话，别自己造。' },
           valid_until: { type: 'string', description: '方案/结论的有效期，例如 2026-12-31；长期事实留空。' },
+          created: { type: 'string', description: '成卡时间（ISO，例 2026-11-01T00:00:00.000Z）。只在补写旧事时给：让 100 天兜底从那天算，而不是从今天。不传＝现在。' },
+          due_at: { type: 'string', description: '约定卡的兑现期限（ISO，例 2026-12-05T00:00:00.000Z）。写明哪天兑现就给哪个；不写＝按成卡时间 +100 天兜底。别写「下周四」这种人话，空串＝不动旧值。' },
+          due_kind: { type: 'string', enum: DUE_KINDS, description: '约定类型：exact＝写明了哪天兑现 / interval＝隔几天做一次（配 interval_days）/ fallback＝只说了「回头」「有空」，没法定日子。不写＝exact；老卡没有这个字段也按 exact 算。不要传 none：不想要这条约定了，写 status_note 以「放下:」开头再归档。' },
+          interval_days: { type: 'integer', minimum: 1, description: '只给 due_kind: interval：隔几天做一次（正整数）。' },
+          last_done_at: { type: 'string', description: '只给约定卡：上一次真做到的时刻（ISO）。interval 型用它算「已空 N 天」；不写＝按成卡时间算。' },
+          verify_ref: { type: 'string', description: '这条怎么验，四选一开头：cmd:命令 / path:文件路径 / rpid:B 站回复号 / quote:要能对上的原话。写不出验法的约定等于没法结清。' },
           condition: { type: 'string', description: '这条在什么条件下不成立、什么时候会变（一句话）。写不出条件的，多半只该当临时情报。' },
           source_date: { type: 'string', description: '出处日期（YYYY-MM-DD，或「2026-11 某次对话」）。' },
           status: { type: 'string', enum: ['open', 'done', 'cancelled', 'rescheduled', 'partial'], description: '状态闭合（0.2.0）：这件事现在什么状态。open＝还在办（或重新打开）；done＝办完；cancelled＝取消；rescheduled＝改期；partial＝部分完成。不传＝不动旧状态。' },
@@ -1049,9 +1239,11 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         const hasRange = Number.isFinite(start) && start > 0
         const folded = tokens > 0 || hasRange || (Number.isFinite(end) && end > 0) || Boolean(data?.summary)
         if (folded) {
+          // rec 用来判重放：账幂等之后，交接也得幂等（2026-12-05 必修⑥）。
+          let rec = null
           try {
             // 带上会话 id：账只归这一窗，别让另一个窗口的【刚被折叠】念别人压掉的那段（P3）。
-            store.recordCompaction({
+            rec = store.recordCompaction({
               tokens,
               seqStart: Number.isFinite(start) ? start : null,
               seqEnd: Number.isFinite(end) ? end : null,
@@ -1061,12 +1253,16 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
             console.warn('[cyber-hippocampus] 折叠账写失败：', err?.message || err)
           }
           // 折叠交接（0.2.0 第 17 条）：账写不写得上都留一句——被压掉的正是「我刚才在干嘛」。
-          try {
-            const tail = store.chainTail(6).filter((line) => !CHAIN_NOISE.test(line))
-            // 带上 sid：交接要能按会话取回，否则「醒来知道断档在哪」只剩一句没人读的话（2026-11-28 必修⑫）。
-            store.appendHandover({ sid: foldKey, lines: [foldHandoverLine({ tokens, seqStart: Number.isFinite(start) ? start : null, seqEnd: Number.isFinite(end) ? end : null, tail })] })
-          } catch (err) {
-            console.warn('[cyber-hippocampus] 折叠交接写失败：', err?.message || err)
+          // 重放不写第二遍：同一次折叠抄两遍，「醒来知道断档在哪」就会读到两条一样的（2026-12-05 必修⑥）。
+          if (!(rec && rec.replay)) {
+            try {
+              // 按会话取（2026-12-06）：别窗的行不能经【折叠交接】再回到本窗注入里。
+              const tail = store.chainTailFor(foldKey, 6).filter((line) => !CHAIN_NOISE.test(line))
+              // 带上 sid：交接要能按会话取回，否则「醒来知道断档在哪」只剩一句没人读的话（2026-11-28 必修⑫）。
+              store.appendHandover({ sid: foldKey, lines: [foldHandoverLine({ tokens, seqStart: Number.isFinite(start) ? start : null, seqEnd: Number.isFinite(end) ? end : null, tail })] })
+            } catch (err) {
+              console.warn('[cyber-hippocampus] 折叠交接写失败：', err?.message || err)
+            }
           }
         }
         return
@@ -1084,7 +1280,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       // B 级「用上了」证据先记：写链/写流失败不该连带把 use 行也丢了。
       if (type === 'assistant/message') recordTextUse(session?.id || '', body)
       // 两条流水各写各的：一条失败不该把另一条也带走，也别静默吞掉（2026-11-21 #13）。
-      try { store.appendChain(who, body) } catch (err) { console.warn('[cyber-hippocampus] 因果链写失败：', err?.message || err) }
+      try { store.appendChain(who, body, { sid: session?.id || '' }) } catch (err) { console.warn('[cyber-hippocampus] 因果链写失败：', err?.message || err) }
       try { store.appendStream({ role: who, text: body, sessionId: session?.id || '' }) } catch (err) { console.warn('[cyber-hippocampus] 原话流水写失败：', err?.message || err) }
       // 按量做梦：攒够就后台归一次，别在事件钩子里同步跑（做梦要读全库、写盘）。
       if (autoDream.enabled) {
@@ -1201,15 +1397,26 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
               const now = Date.now()
               // 全库只扫一次：hotForInjection 和「库里有 N 条」共用同一份（原来每轮扫两次，116–150ms/次）。
               const cards = store.all()
-              const hot = hotForInjection(store, { now, limit: hotLimit, cards })
+              // 约定先挑，热卡/便签让位（2026-12-05，批四）：同一张卡两处出现＝白花预算。
+              const unfinished = cards.filter((c) => c.kind === 'commitment' && !c.status)
+              // C3（3.2 定稿）：从约定优先里放出 1 张逾期卡，让它有机会进热卡。
+              // 不放的仍全排除：同一张卡在约定栏和热卡各露一次＝白花预算（2026-12-05 批四）。
+              const 未结栏 = pickUnfinished(unfinished, unfinishedLimit)
+              const 放热 = pickOverdueForHot(unfinished, { limit: unfinishedLimit, now })
+              const 约定优先 = [...未结栏.ids].filter((id) => !(放热 && id === 放热.id))
+              let hot = hotForInjection(store, { now, limit: hotLimit, cards, excludeIds: 约定优先 })
+              // C3（3.2 定稿 / 复核 2026-12-06 驳回）：光把它从 excludeIds 里放出来**不够**——它 tier=hot，
+              // 但 372 张里排第 248，动态热卡只取前 limit-1 席，不排除 ≠ 进得去。这里给一个固定席位：
+              // 插到动态段首位、裁掉末尾最弱一张，总数不变，pinned 一张不少。
+              hot = reserveHotSeat(hot, 放热, hotLimit)
               recordInject(asm, hot)
               // 双管齐下（2026-11-14 主人定）：钉住/前几名给全文，其余给便签，再摊一份全量目录。
-              const { briefs, catalog, catalogTotal } = injectionBriefs(store, { now, limit: briefLimit, catalogLimit, cards, excludeIds: hot.map((c) => c.id) })
+              const { briefs, catalog, catalogTotal } = injectionBriefs(store, { now, limit: briefLimit, catalogLimit, cards, excludeIds: [...hot.map((c) => c.id), ...约定优先] })
               recordBrief(asm, briefs)
               // 注入侧写降级账：warn 非空说明这轮少给了东西，打一行日志但不抛（抛了整轮会话就没了）。
               const stats = {}
               const snapshot = renderSnapshot({
-                store, hot, briefs, catalog, catalogTotal,
+                store, hot, briefs, catalog, catalogTotal, unfinished, unfinishedLimit,
                 chainLines: chainTailLines, now, totalCards: cards.length, coverCards: cards, compressionLog, stats,
                 sid: asm?.agent?.session?.id || '', style: injectStyle,
               })
