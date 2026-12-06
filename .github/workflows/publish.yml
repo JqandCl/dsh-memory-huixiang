@@ -1,9 +1,14 @@
 name: publish
 
+# 2026-12-06：去掉了「Release 发布时自动跑」这个触发。
+# 那条路是 0.2.0 时想做的「不用 key、CI 自动发 npm」：GitHub 侧通了，
+# npm 侧的 provenance / Trusted Publisher 验证一直没绑通，最后仍是手动发版。
+# 留着它 = 每次建 Release 都跑一次注定失败的发布（版本已存在 403；没绑则 401）。
+# 要在 npm 页面绑好 Trusted Publisher 之后再考虑加回来，并给 publish 那步补
+# 「版本已存在就跳过」的守卫。目前发版一律手动。
+
 on:
   workflow_dispatch:
-  release:
-    types: [published]
 
 permissions:
   contents: read
