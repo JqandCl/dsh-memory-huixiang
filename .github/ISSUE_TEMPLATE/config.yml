@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 用法问题 / 随便聊聊
+    url: https://github.com/JqandCl/dsh-memory-huixiang/discussions
+    about: 怎么装、怎么配、某个参数是什么意思，放这里问；故障和功能建议再开 issue。
