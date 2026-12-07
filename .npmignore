@@ -6,7 +6,8 @@ rollback/
 test/
 demo/
 eval/
-scripts/
+# scripts/ 2026-12-07 起进包（约定体检的命令行入口在 lib 外，装到别处要能找到）；
+# 别在这里再排掉——npm 以 package.json 的 files 为准，两边打架时看哪边生效全凭运气。
 .gitignore
 .github/
 node_modules/

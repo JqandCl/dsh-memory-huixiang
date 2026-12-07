@@ -1,5 +1,14 @@
 # 更新公告
 
+## 0.3.2 — 2026-12-07
+
+加了「怎么跑约定体检」的入口和护栏，行为没改。
+
+- 新增 `scripts/commitment-check-cli.mjs`：一个能写进定时任务的入口。以前只能直接跑 `scripts/commitment-check.mjs`，而它的「我是不是被当脚本启动」用的是 `realpathSync(argv[1])` 比 `import.meta.url`——外面包一层、里面 `await import` 真身，两边永不相等，脚本一字不打印、退出码 0，看着像「体检过了，一条都没事」，其实根本没跑。要绝对路径入口就跑这个文件。
+- 包内容多带 `scripts/` 目录：装在别处时也能找到体检脚本，不用去翻 node_modules 里的路径。
+- 顺手把 `.npmignore` 里排掉 `scripts/` 的那行删了：它跟 `package.json` 的 files 打架，这次是 files 赢了才打进包，下次未必。
+- 新增 `test/commitment-cli.test.js` 三条：直跑入口有输出、`--json` 可解析、包装 import 一个字不打印（反向锁死上面那个坑，提醒后来人别再用包装脚本转发）。
+
 ## 0.3.1 — 2026-12-06
 
 只改文档，不动代码。
