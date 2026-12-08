@@ -28,7 +28,7 @@ function 装配(s, cards, now) {
 test('① 钉住的约定卡要有尾部复述（不是整块消失）', () => {
   const s = mk()
   s.ensure()
-  s.put({ id: 'pin-commit', kind: 'commitment', owed_by: 'owner', title: '把文件发我', body: 体, pinned: true })
+  s.put({ id: 'pin-commit', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '把文件发我', body: 体, pinned: true })
   s.put({ id: 'ok1', kind: 'knowledge', title: '普通卡', body: '普通内容' })
   const now = Date.now()
   const cards = s.all()
@@ -45,7 +45,7 @@ test('② 约定栏进栏的卡也算「正文出现过」（即使它不在 hot
   const s = mk()
   s.ensure()
   // 非 pinned 的约定卡：会被排除出 hot，只以约定栏一行出现——但尾部只复述 pinned，不该列它
-  s.put({ id: 'c-open', kind: 'commitment', owed_by: 'owner', title: '没钉住的约定', body: 体 })
+  s.put({ id: 'c-open', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '没钉住的约定', body: 体 })
   s.put({ id: 'pin2', kind: 'knowledge', title: '钉住的普通卡', body: '底线内容', pinned: true })
   const now = Date.now()
   const cards = s.all()

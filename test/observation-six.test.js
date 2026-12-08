@@ -47,7 +47,7 @@ test('观察2 新建知识卡传 due_at：一样拒写', async () => {
 
 test('观察4 斜杠日期：拒写，并说清要 ISO', async () => {
   const { tools, store } = await setup()
-  const r = await 试(() => tools.get('hc_remember').execute({ kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文, due_at: '2026/12/25' }))
+  const r = await 试(() => tools.get('hc_remember').execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文, due_at: '2026/12/25' }))
   assert.equal(r.ok, false, 'Date.parse 吃得下斜杠，但落盘后读的人认不出它是哪一天')
   assert.match(String(r.error), /ISO/)
   assert.equal(store.all().length, 0)
@@ -55,7 +55,7 @@ test('观察4 斜杠日期：拒写，并说清要 ISO', async () => {
 
 test('观察3 纯空格 due_at：当成没传，不许当坏值报错', async () => {
   const { tools, store } = await setup()
-  const r = await tools.get('hc_remember').execute({ kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文, due_at: '   ' })
+  const r = await tools.get('hc_remember').execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文, due_at: '   ' })
   assert.equal(r.ok, true, '空格和空串该是同一种意思')
   const card = store.get(r.id)
   assert.ok(card.due_at, '没写期限就该按 created+100 兜底')

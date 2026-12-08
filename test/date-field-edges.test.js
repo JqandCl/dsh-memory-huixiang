@@ -32,7 +32,7 @@ test('① created 写了坏值就拒：不许静默退回「现在」', async ()
   const { tools } = await setup()
   const t = tools.get('hc_remember')
   for (const 坏 of ['2026-13-45T00:00:00.000Z', 1700000000000, '下周四']) {
-    const r = await t.execute({ kind: 'commitment', owed_by: 'self', source: 'owner', body: 正文, created: 坏 })
+    const r = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 正文, created: 坏 })
     assert.equal(r.ok, false, 'created=' + String(坏) + ' 该被拒，实际写进去了')
     assert.match(r.error, /ISO/, '拒的理由要说清要 ISO（与 due_at 同一档口径）')
   }
@@ -42,7 +42,7 @@ test('② due_at 传空串：旧期限原样留着，不被改写成 created+100
   const { tools, store } = await setup()
   const t = tools.get('hc_remember')
   const r1 = await t.execute({
-    kind: 'commitment', owed_by: 'self', source: 'owner', body: 正文,
+    kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 正文,
     created: '2026-11-01T00:00:00.000Z', due_at: '2026-12-05T00:00:00.000Z',
   })
   assert.equal(r1.ok, true)
@@ -56,7 +56,7 @@ test('② due_at 传空串：旧期限原样留着，不被改写成 created+100
 test('③ 幂等键带上 due_at：同 body 补期限不再被当重试吞掉', async () => {
   const { tools, store } = await setup()
   const t = tools.get('hc_remember')
-  const 参数 = { kind: 'commitment', owed_by: 'self', source: 'owner', body: 正文, created: '2026-11-01T00:00:00.000Z' }
+  const 参数 = { kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 正文, created: '2026-11-01T00:00:00.000Z' }
   const r1 = await t.execute(参数)
   assert.equal(r1.ok, true)
   const 原期限 = store.get(r1.id).due_at

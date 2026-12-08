@@ -11,7 +11,7 @@ import { renderSnapshot } from '../lib/prompt.js'
 
 process.env.TZ = 'Asia/Shanghai'
 const NOW = Date.parse('2026-12-06T00:00:00.000Z')
-const 卡 = (id, body, 额外 = {}) => ({ id, kind: 'commitment', owed_by: 'self', title: '约定 ' + id, body, created: '2026-11-01T00:00:00.000Z', ...额外 })
+const 卡 = (id, body, 额外 = {}) => ({ id, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '约定 ' + id, body, created: '2026-11-01T00:00:00.000Z', ...额外 })
 const stubStore = () => ({
   persona: () => ({ base: '底色一行。', state: '状态一行。' }),
   chainTail: () => [], selfNotes: () => [], lastCompaction: () => null, all: () => [],

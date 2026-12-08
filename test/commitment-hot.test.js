@@ -21,7 +21,7 @@ const reserveHotSeat = rc.reserveHotSeat || ((hot) => hot)
 const NOW = Date.parse('2026-12-06T12:00:00.000Z')
 const DAY = 86400000
 const 逾期 = (id, 天, owed = 'self') => ({
-  id, kind: 'commitment', owed_by: owed, status: '',
+  id, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: owed, status: '',
   body: '核一遍 B 站那三条回复。结清＝做过（页面上能看见任意一条）。',
   due_at: new Date(NOW - 天 * DAY).toISOString(), created: new Date(NOW - 30 * DAY).toISOString(),
 })
@@ -45,7 +45,7 @@ test('④ 两张都够久：挑拖得最久的那张', () => {
 })
 
 test('⑤ 没到期的那张不挑', () => {
-  const c = { id: 'm-f', kind: 'commitment', owed_by: 'self', status: '', due_at: new Date(NOW + 5 * DAY).toISOString(), body: 'x' }
+  const c = { id: 'm-f', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', status: '', due_at: new Date(NOW + 5 * DAY).toISOString(), body: 'x' }
   assert.equal(pickOverdueForHot([c], { now: NOW }), null)
 })
 
@@ -92,7 +92,7 @@ test('⑧ pinned 的席位一张不少（reserve 只顶掉动态段最弱那张�
   const pin = { id: 'm-pin', pinned: true, kind: 'knowledge', tier: 'hot' }
   const d1 = { id: 'm-d1', kind: 'knowledge', tier: 'hot' }
   const d2 = { id: 'm-d2', kind: 'knowledge', tier: 'hot' }
-  const seat = { id: 'm-seat', kind: 'commitment', tier: 'hot' }
+  const seat = { id: 'm-seat', kind: 'commitment', verify_ref: 'manual:测试夹具', tier: 'hot' }
   const got = reserveHotSeat([pin, d1, d2], seat, 2)
   assert.deepEqual(got.map((c) => c.id), ['m-pin', 'm-seat', 'm-d1'])
 })

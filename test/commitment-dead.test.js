@@ -10,7 +10,7 @@ import { pickUnfinished } from '../lib/prompt.js'
 
 const NOW = Date.parse('2026-12-06T00:00:00.000Z')
 const 体 = '他答应月底前把那份文件发我。结清＝给过（那份文件）'
-const 卡 = (id, 额外 = {}) => ({ id, kind: 'commitment', owed_by: 'owner', title: '约定 ' + id, body: 体, ...额外 })
+const 卡 = (id, 额外 = {}) => ({ id, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '约定 ' + id, body: 体, ...额外 })
 
 test('① valid_until 已过的约定不进任何一栏', () => {
   const r = pickUnfinished([卡('x-expired', { valid_until: '2026-11-01' })], 3, NOW)

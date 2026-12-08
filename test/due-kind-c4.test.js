@@ -51,7 +51,7 @@ test('① schema 与 FIELDS 都有这四个字段（漏一处就是硬拒或写�
 test('② 传 due_kind: interval + interval_days：原样落盘', async () => {
   const { tools, store } = await setup()
   const r = await tools.get('hc_remember').execute({
-    kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文,
+    kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文,
     due_kind: 'interval', interval_days: 7, last_done_at: '2026-11-20T00:00:00.000Z',
   })
   assert.equal(r.ok, true)
@@ -64,7 +64,7 @@ test('② 传 due_kind: interval + interval_days：原样落盘', async () => {
 test('③ due_kind: none 当场拒，并指路去写「放下:」', async () => {
   const { tools, store } = await setup()
   const r = await tools.get('hc_remember').execute({
-    kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文, due_kind: 'none',
+    kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文, due_kind: 'none',
   })
   assert.equal(r.ok, false, 'none 不给口子：这不是「没类型」，是「我放弃了」，两件事')
   assert.match(r.error, /放下:/)
@@ -74,7 +74,7 @@ test('③ due_kind: none 当场拒，并指路去写「放下:」', async () => 
 test('④ 非法 due_kind 拒，文案把三个合法值列全', async () => {
   const { tools, store } = await setup()
   const r = await tools.get('hc_remember').execute({
-    kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文, due_kind: 'monthly',
+    kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文, due_kind: 'monthly',
   })
   assert.equal(r.ok, false)
   for (const k of DUE_KINDS) assert.match(r.error, new RegExp(k))
@@ -106,8 +106,8 @@ test('⑥ verify_ref：合法前缀落盘，非法前缀拒', async () => {
 
 test('⑦ 同 body 十秒内补 due_kind：不被当重试吞掉（幂等键要覆盖它）', async () => {
   const { tools, store } = await setup()
-  const a = await tools.get('hc_remember').execute({ kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文 })
-  const b = await tools.get('hc_remember').execute({ kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文, due_kind: 'interval', interval_days: 14 })
+  const a = await tools.get('hc_remember').execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文 })
+  const b = await tools.get('hc_remember').execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文, due_kind: 'interval', interval_days: 14 })
   assert.equal(b.ok, true)
   assert.equal(store.all().length, 1, '同一句话还是同一张卡')
   const c = store.get(a.id)

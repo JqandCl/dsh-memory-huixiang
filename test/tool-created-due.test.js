@@ -43,7 +43,7 @@ test('① 参数表里有 created 与 due_at（少了就写不进来）', async 
 test('② 传 created：落盘就是那一天，100 天兜底从它算起', async () => {
   const { tools, store } = await setup()
   const r = await tools.get('hc_remember').execute({
-    kind: 'commitment', owed_by: 'self', source: 'owner',
+    kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner',
     body: 约定正文, created: '2026-11-01T00:00:00.000Z',
   })
   assert.equal(r.ok, true)
@@ -55,7 +55,7 @@ test('② 传 created：落盘就是那一天，100 天兜底从它算起', asyn
 test('③ 传 due_at：按写明的兑现日算，不被兜底覆盖', async () => {
   const { tools, store } = await setup()
   const r = await tools.get('hc_remember').execute({
-    kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文,
+    kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文,
     created: '2026-11-01T00:00:00.000Z', due_at: '2026-12-05T00:00:00.000Z',
   })
   assert.equal(r.ok, true)
@@ -67,7 +67,7 @@ test('④ 非 ISO 的 due_at：拒写，并说清要写什么格式', async () =
   let 结果 = null
   try {
     结果 = await tools.get('hc_remember').execute({
-      kind: 'commitment', owed_by: 'self', source: 'owner', body: 约定正文, due_at: '下周四',
+      kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 约定正文, due_at: '下周四',
     })
   } catch (e) {
     结果 = { ok: false, error: e.message }

@@ -29,7 +29,7 @@ test('批六补漏② 三档原有值不动（保护性）', () => {
 test('批六补漏③ 一张 90 天没被想起的约定卡，活重量仍在 warm 线上', () => {
   // 90 天是两条线真正分开的地方：按 87 天算 2*0.5^(90/87)≈0.975（warm 以上），
   // 按 23 天算 2*0.5^(90/23)≈0.132（warm 线下 0.18）。60 天时两者都还在线上，分不出差别，所以取 90。
-  const card = { kind: 'commitment', weight: 2, last_hit: NOW - 90 * DAY }
+  const card = { kind: 'commitment', verify_ref: 'manual:测试夹具', weight: 2, last_hit: NOW - 90 * DAY }
   const w = liveWeightOf(card, NOW)
   assert.ok(w >= DEFAULT_HEAT.warmAt, '90 天没想起的约定卡活重量应 >= warmAt ' + DEFAULT_HEAT.warmAt + '；实际 ' + w.toFixed(4))
   // 反证：同一张卡若按 23 天算（experience 档），早已沉到 warmAt 以下

@@ -26,7 +26,7 @@ function freshStore() {
 
 const 约定 = (over = {}) => ({
   id: 'commit-due-1',
-  kind: 'commitment',
+  kind: 'commitment', verify_ref: 'manual:测试夹具',
   owed_by: 'self',
   title: '陪他看完大鱼海棠',
   body: '我答应陪他一起看完。' + 结清,

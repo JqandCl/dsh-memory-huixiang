@@ -23,7 +23,7 @@ const 约定体 = '他答应月底前把那份文件发我。结清＝给过（�
 test('① 传了 created 就按传入的时刻成卡（不是今天）', () => {
   const s = mk()
   s.ensure()
-  s.put({ id: 'c1', kind: 'commitment', owed_by: 'owner', title: '发文件', body: 约定体, created: '2026-11-01T00:00:00.000Z' })
+  s.put({ id: 'c1', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '发文件', body: 约定体, created: '2026-11-01T00:00:00.000Z' })
   assert.match(disk(s, 'c1'), /^created: 2026-11-01T00:00:00\.000Z$/m,
     '磁盘上的 created 应是传入值；实际：' + (disk(s, 'c1').match(/^created: .*$/m) || ['(无这一行)'])[0])
 })
@@ -31,7 +31,7 @@ test('① 传了 created 就按传入的时刻成卡（不是今天）', () => {
 test('② due_at 跟着 created 算，不是跟着今天算', () => {
   const s = mk()
   s.ensure()
-  s.put({ id: 'c2', kind: 'commitment', owed_by: 'owner', title: '发文件', body: 约定体, created: '2026-11-01T00:00:00.000Z' })
+  s.put({ id: 'c2', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '发文件', body: 约定体, created: '2026-11-01T00:00:00.000Z' })
   const 预期 = new Date(Date.parse('2026-11-01T00:00:00.000Z') + 100 * DAY).toISOString()
   assert.match(disk(s, 'c2'), new RegExp('^due_at: ' + 预期.replace(/\./g, '\\.') + '$', 'm'),
     'due_at 应是 created+100 天 = ' + 预期 + '；实际：' + (disk(s, 'c2').match(/^due_at: .*$/m) || ['(无这一行)'])[0])
@@ -68,7 +68,7 @@ test('⑥ 传数字型 due_at 要拒写（不许静默丢行）', () => {
   const s = mk()
   s.ensure()
   assert.throws(
-    () => s.put({ id: 'c6', kind: 'commitment', owed_by: 'owner', title: '发文件', body: 约定体, due_at: 1700000000000 }),
+    () => s.put({ id: 'c6', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '发文件', body: 约定体, due_at: 1700000000000 }),
     /due_at/,
     '数字型 due_at 应被拒写并说明要 ISO'
   )
@@ -79,7 +79,7 @@ test('⑦ 传坏字符串型 due_at 也拒写', () => {
   const s = mk()
   s.ensure()
   assert.throws(
-    () => s.put({ id: 'c7', kind: 'commitment', owed_by: 'owner', title: '发文件', body: 约定体, due_at: '月底之前' }),
+    () => s.put({ id: 'c7', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '发文件', body: 约定体, due_at: '月底之前' }),
     /due_at/
   )
 })
@@ -87,7 +87,7 @@ test('⑦ 传坏字符串型 due_at 也拒写', () => {
 test('⑧ 合法 due_at 原样保留，不被 created+100 覆盖', () => {
   const s = mk()
   s.ensure()
-  s.put({ id: 'c8', kind: 'commitment', owed_by: 'owner', title: '发文件', body: 约定体, due_at: '2026-12-09T00:00:00.000Z' })
+  s.put({ id: 'c8', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '发文件', body: 约定体, due_at: '2026-12-09T00:00:00.000Z' })
   assert.match(disk(s, 'c8'), /^due_at: 2026-12-09T00:00:00\.000Z$/m,
     '写明的期限不该被兜底覆盖；实际：' + (disk(s, 'c8').match(/^due_at: .*$/m) || ['(无这一行)'])[0])
 })

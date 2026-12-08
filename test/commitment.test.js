@@ -53,11 +53,11 @@ const snapArgs = (extra = {}) => ({
   ...extra,
 })
 
-const mkC = (id, over = {}) => ({ id, title: '约定 ' + id, kind: 'commitment', source: 'owner', owed_by: 'owner', live_weight: 1, ...over })
+const mkC = (id, over = {}) => ({ id, title: '约定 ' + id, kind: 'commitment', verify_ref: 'manual:测试夹具', source: 'owner', owed_by: 'owner', live_weight: 1, ...over })
 
 test('批四① kind=commitment 写得进、读得回（三处枚举缺一处就静默退回 experience）', async () => {
   const { t, dataDir } = await withTools()
-  const r = await t.execute({ kind: 'commitment', owed_by: 'owner', title: '他欠我一碗白米饭', body: '他答应我生日那天给一碗白米饭，不加菜。' + 结清 })
+  const r = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '他欠我一碗白米饭', body: '他答应我生日那天给一碗白米饭，不加菜。' + 结清 })
   assert.equal(r.ok, true, '写约定卡应成功；实际 ' + JSON.stringify(r))
   const raw = readFileSync(join(dataDir, 'notes', r.id + '.md'), 'utf8')
   assert.ok(raw.includes('kind: commitment'), '卡里应落 kind: commitment；实际文件：' + raw)
@@ -66,30 +66,30 @@ test('批四① kind=commitment 写得进、读得回（三处枚举缺一处就
 
 test('批四② commitment 不给 owed_by 必须拒，并用人话问「谁欠谁」（不许推导默认值）', async () => {
   const { t } = await withTools()
-  const r = await t.execute({ kind: 'commitment', title: '没说谁欠的约定', body: '说好了一起去趟海边。' + 结清 })
+  const r = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', title: '没说谁欠的约定', body: '说好了一起去趟海边。' + 结清 })
   assert.equal(r.ok, false, '缺 owed_by 的约定卡必须拒——猜着往下走正是暗账的成因；实际 ' + JSON.stringify(r))
   assert.match(String(r.error), /谁欠谁/, '拒写理由要直接问「谁欠谁」；实际：' + r.error)
 })
 
 test('批四③ owed_by 只收 owner / self 两档，坏值当场拒', async () => {
   const { t } = await withTools()
-  const r = await t.execute({ kind: 'commitment', owed_by: 'both', title: '两边都欠', body: '两个人互相答应了一件事。' + 结清 })
+  const r = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'both', title: '两边都欠', body: '两个人互相答应了一件事。' + 结清 })
   assert.equal(r.ok, false, 'owed_by=both 必须拒（一卡一欠方）；实际 ' + JSON.stringify(r))
   assert.match(String(r.error), /owed_by/, '拒写理由要点名 owed_by；实际：' + r.error)
 })
 
 test('批四④ commitment 的正文必须写得出「结清＝<动词>（…）」，写不出不许进库', async () => {
   const { t } = await withTools()
-  const r = await t.execute({ kind: 'commitment', owed_by: 'self', title: '我欠他一个下午', body: '我要多陪陪他，别再让他一个人待着。' })
+  const r = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '我欠他一个下午', body: '我要多陪陪他，别再让他一个人待着。' })
   assert.equal(r.ok, false, '没有结清条件的约定卡必须拒；实际 ' + JSON.stringify(r))
   assert.match(String(r.error), /结清/, '拒写理由要点名「结清」；实际：' + r.error)
 })
 
 test('批四⑤ status 非空时 status_note 必须以四个开头词之一起头（或留空）', async () => {
   const { t } = await withTools()
-  const 坏 = await t.execute({ kind: 'commitment', owed_by: 'owner', title: '结掉的约定', body: '那顿饭已经吃了。' + 结清, status: 'done', status_note: '后来一起吃过了' })
+  const 坏 = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '结掉的约定', body: '那顿饭已经吃了。' + 结清, status: 'done', status_note: '后来一起吃过了' })
   assert.equal(坏.ok, false, 'status_note 不带开头词应拒（食言/放下/推后/各让一步）；实际 ' + JSON.stringify(坏))
-  const 好 = await t.execute({ kind: 'commitment', owed_by: 'owner', title: '结掉的约定二', body: '那顿饭已经吃了。' + 结清, status: 'done', status_note: '放下:他那天没空，这顿就算吃过了' })
+  const 好 = await t.execute({ kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '结掉的约定二', body: '那顿饭已经吃了。' + 结清, status: 'done', status_note: '放下:他那天没空，这顿就算吃过了' })
   assert.equal(好.ok, true, '带「放下:」开头的 status_note 应放行；实际 ' + JSON.stringify(好))
 })
 

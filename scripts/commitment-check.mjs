@@ -111,6 +111,8 @@ export async function main({ dataDir = process.env.HC_DATA_DIR || DATA, apply = 
     else if (前缀 === 'path') 结果 = 核path(ref)
     else if (前缀 === 'rpid') 结果 = await 核rpid(ref)
     else if (前缀 === 'quote') 结果 = 核quote(ref)
+    // manual（2026-12-08）：写卡时当场承认「只能人看」。不算失败、也不算核过，单列一栏。
+    else if (前缀 === 'manual') 结果 = { 态: 'manual', 说明: '只能人看，到期靠人核' }
     else if (ref) 结果 = { 态: 'unknown', 说明: 'verify_ref 的前缀不在 VERIFY_PREFIX 里：' + ref }
     行.push({ id: c.id, 型, ref, ...结果, 标题: String(c.title || c.body || '').slice(0, 30) })
     // 推期只给 interval：核过＝这次做到了，把 last_done_at 记成现在、due_at 往后推一个间隔。
@@ -124,7 +126,7 @@ export async function main({ dataDir = process.env.HC_DATA_DIR || DATA, apply = 
   if (json) { console.log(JSON.stringify({ at: 现在, 活卡: 活.length, 行 }, null, 2)); return { 活卡: 活.length, 行 } }
   const 数 = (t) => 行.filter((r) => r.态 === t).length
   console.log('约定体检 ' + new Date(现在).toISOString().slice(0, 16).replace('T', ' ') + '｜活卡 ' + 活.length + ' 张')
-  console.log('核过 ' + 数('ok') + '｜没核成 ' + 数('fail') + '｜核不了 ' + 数('unknown'))
+  console.log('核过 ' + 数('ok') + '｜没核成 ' + 数('fail') + '｜核不了 ' + 数('unknown') + '｜人工核 ' + 数('manual'))
   if (!活.length) console.log('（没有活着的约定卡）')
   for (const r of 行) console.log('- [' + r.态 + '] ' + r.标题 + '｜' + r.型 + '｜' + (r.ref || '无 verify_ref') + '｜' + r.说明 + (r.推期到 ? '｜推期到 ' + r.推期到.slice(0, 10) : ''))
   if (!apply) console.log('（只核不写；要推 interval 的期加 --apply）')

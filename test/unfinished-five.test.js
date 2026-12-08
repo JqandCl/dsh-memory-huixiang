@@ -16,7 +16,7 @@ process.env.TZ = 'Asia/Shanghai'
 
 const NOW = Date.parse('2026-12-06T00:00:00.000Z')
 const 体 = '他答应月底前把那份文件发我。结清＝给过（那份文件）'
-const 卡 = (id, 额外 = {}) => ({ id, kind: 'commitment', owed_by: 'self', title: '约定 ' + id, body: 体, created: '2026-11-01T00:00:00.000Z', ...额外 })
+const 卡 = (id, 额外 = {}) => ({ id, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '约定 ' + id, body: 体, created: '2026-11-01T00:00:00.000Z', ...额外 })
 
 const stubStore = () => ({
   persona: () => ({ base: '底色一行。', state: '状态一行。' }),

@@ -25,7 +25,7 @@ const snapArgs = (extra = {}) => ({
   ...extra,
 })
 const mkC = (id, over = {}) => ({
-  id, title: '约定 ' + id, kind: 'commitment', source: 'owner', owed_by: 'owner',
+  id, title: '约定 ' + id, kind: 'commitment', verify_ref: 'manual:测试夹具', source: 'owner', owed_by: 'owner',
   live_weight: 1, created: '2026-11-01T08:30:00.000Z', ...over,
 })
 const 已过期 = { due_at: '2026-11-10T00:00:00.000Z' }   // 9 天前到期

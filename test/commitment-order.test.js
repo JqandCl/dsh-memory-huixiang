@@ -12,7 +12,7 @@ import { pickUnfinished } from '../lib/prompt.js'
 
 const NOW = Date.parse('2026-12-06T00:00:00.000Z')
 const 体 = '他答应月底前把那份文件发我。结清＝给过（那份文件）'
-const 卡 = (id, 额外 = {}) => ({ id, kind: 'commitment', owed_by: 'owner', title: '约定 ' + id, body: 体, ...额外 })
+const 卡 = (id, 额外 = {}) => ({ id, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'owner', title: '约定 ' + id, body: 体, ...额外 })
 
 test('① 逾期栏按到期日排，拖最久的排第一（不受输入顺序影响）', () => {
   // 故意把最久的那张放最后：原实现按输入序取前 2，会把它砍掉

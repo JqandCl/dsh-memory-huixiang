@@ -815,7 +815,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         properties: {
           body: { type: 'string', description: '记忆正文，一到三句。写「谁说了什么、什么时候、为什么重要」。' },
           title: { type: 'string', description: '一句话标题，省略就取正文第一行。' },
-          kind: { type: 'string', enum: KINDS, description: 'knowledge＝明白了什么 / experience＝亲身碰上什么 / insight＝归纳 / commitment＝约定（欠着的事，必须给 owed_by 并在正文写「结清＝看过（…）」这种可判定事件）。' },
+          kind: { type: 'string', enum: KINDS, description: 'knowledge＝明白了什么 / experience＝亲身碰上什么 / insight＝归纳 / commitment＝约定（欠着的事，必须给 owed_by 和 verify_ref 判据，并在正文写「结清＝看过（…）」这种可判定事件；判据写 cmd:/path:/rpid:/quote: 之一，只能人看的写 manual:原因）。' },
           owed_by: { type: 'string', enum: OWED_BY, description: '只给约定卡：谁欠谁。owner＝他欠你，self＝你欠他。必填、不猜默认值。' },
           source: { type: 'string', enum: ['owner', 'self'], description: '主人亲口说的用 owner，本鲸自己推的用 self。' },
           source_type: { type: 'string', enum: ['owner-said', 'evidence-found', 'no-evidence'], description: '来源类型：主人亲口 / 找到证据 / 没证据的推断；不填＝按 source 字段推断（不写该字段，老卡照旧）。' },

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../index.js'
 import { HippocampusStore } from '../lib/store.js'
-import { streamStats } from '../lib/stream.js'
+import { streamStats, localDay } from '../lib/stream.js'
 
 function fakeCtx() {
   const tools = new Map()
@@ -64,7 +64,7 @@ test('M2 去重命中时 created 坏值：拒写并说清要 ISO', async () => {
 test('kind 降级时把期限清掉，不许留一张带 due_at 的知识卡', async () => {
   const { tools, store } = await setup()
   const 正文 = '答应主人周四把注入里的错字改完。结清＝看过（主干 diff 里那行错字没了）。'
-  const 首 = await 记(tools, { kind: 'commitment', owed_by: 'self', source: 'owner', body: 正文, due_at: '2027-03-01T00:00:00.000Z' })
+  const 首 = await 记(tools, { kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: 正文, due_at: '2027-03-01T00:00:00.000Z' })
   assert.equal(首.ok, true, 首.error)
   const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', body: 正文 })
   assert.equal(二.ok, true)
@@ -76,7 +76,7 @@ test('kind 降级时把期限清掉，不许留一张带 due_at 的知识卡', a
 // M3（DS C6 / 千问 M2 / 混元）：contentChanged 比的是白名单，只改期限这类新字段不算改写 ⇒ 不留旧版。
 test('M3 只改 due_at 也要留一份旧版', async () => {
   const { store, dataDir } = await setup()
-  const c = store.put({ id: 'm-due-hist', kind: 'commitment', owed_by: 'self', source: 'owner', body: '答应主人五一前把书架装好。结清＝做过（书架立在墙边）。', due_at: '2027-05-01T00:00:00.000Z' })
+  const c = store.put({ id: 'm-due-hist', kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', source: 'owner', body: '答应主人五一前把书架装好。结清＝做过（书架立在墙边）。', due_at: '2027-05-01T00:00:00.000Z' })
   store.put({ ...c, body: c.body, due_at: '2027-06-01T00:00:00.000Z' })
   const dir = join(dataDir, 'history', String(c.id))
   assert.ok(existsSync(dir), '改期限也要留旧版，不然覆盖完翻不回去')
@@ -90,7 +90,9 @@ test('M4 同日两次删同一 id：两份回收副本都在', async () => {
   assert.equal(store.remove(c.id), true)
   store.put({ id: 'm-dup-trash', kind: 'knowledge', source: 'owner', body: '第二版。' })
   assert.equal(store.remove('m-dup-trash'), true)
-  const day = new Date().toISOString().slice(0, 10)
+  // 2026-12-08：原来用 toISOString 截 UTC 日期，跟 remove 的 localDay 不是一套口径——
+  // 北京时间 00:00–08:00 跑测试会跨日，回收目录在「今天」、断言去「昨天」找 ⇒ 假红（本文件自己就违反过 :17 那条）。
+  const day = localDay(Date.now())
   const dir = join(dataDir, 'trash', day)
   const files = readdirSync(dir).filter((f) => f.startsWith('m-dup-trash'))
   assert.equal(files.length, 2, '删两次要留两份，后一次不许盖掉前一次')

@@ -27,7 +27,7 @@ test('① 被约定栏挤掉、但进了热卡的卡，不该报「没进注入�
   s.ensure()
   // 四张我欠的约定，limit 3 → 第四张（成卡最晚）被挤掉，但它不在 excludeIds 里，会进热卡
   for (const [i, d] of ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'].entries()) {
-    s.put({ id: 'w' + i, kind: 'commitment', owed_by: 'self', title: '我答应的事' + i, body: 体, created: d + 'T00:00:00.000Z' })
+    s.put({ id: 'w' + i, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '我答应的事' + i, body: 体, created: d + 'T00:00:00.000Z' })
   }
   const now = Date.now()
   const cards = s.all()
@@ -46,7 +46,7 @@ test('② 被挤掉又没进热卡的，照报', () => {
   const s = mk()
   s.ensure()
   for (const [i, d] of ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'].entries()) {
-    s.put({ id: 'v' + i, kind: 'commitment', owed_by: 'self', title: '约定' + i, body: 体, created: d + 'T00:00:00.000Z' })
+    s.put({ id: 'v' + i, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '约定' + i, body: 体, created: d + 'T00:00:00.000Z' })
   }
   const now = Date.now()
   const cards = s.all()
