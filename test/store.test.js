@@ -13,7 +13,7 @@ const fresh = () => {
 
 test('写一条读一条，frontmatter 能还原', () => {
   const store = fresh()
-  store.put({ id: 'm1', kind: 'knowledge', source: 'owner', tags: ['生日', '主人'], title: '生日', body: '主人说他生日在六月。' })
+  store.put({ id: 'm1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['生日', '主人'], title: '生日', body: '主人说他生日在六月。' })
   const card = store.get('m1')
   assert.equal(card.kind, 'knowledge')
   assert.equal(card.source, 'owner')

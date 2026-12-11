@@ -94,7 +94,7 @@ test("已有同族归纳卡时 skipped 要说清理由，不静默吞（2026-11-
 })
 
 test("索引行方便 grep", () => {
-  const line = indexLine({ id: 'm1', kind: 'knowledge', source: 'owner', tags: ['生日'], body: '主人六月生日。' })
+  const line = indexLine({ id: 'm1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['生日'], body: '主人六月生日。' })
   assert.ok(line.startsWith('#m1'))
   assert.ok(line.includes('生日'))
 })

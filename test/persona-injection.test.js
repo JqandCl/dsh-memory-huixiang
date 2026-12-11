@@ -13,9 +13,9 @@ import { renderSnapshot } from '../lib/prompt.js'
 
 const setup = () => {
   const s = new HippocampusStore(mkdtempSync(join(tmpdir(), 'hc-5q-')))
-  s.put({ id: 'q1', kind: 'knowledge', source: 'owner', pinned: true, title: '主人本名阿岚', body: '主人本名阿岚。', tags: ['global:主人'] })
-  s.put({ id: 'q2', kind: 'knowledge', source: 'owner', pinned: true, title: '主人不吃肥肉和高油脂', body: '主人不能吃高蛋白高油脂、不吃肥肉。', tags: ['global:主人'] })
-  s.put({ id: 'q3', kind: 'knowledge', source: 'owner', pinned: true, title: '删除先挪进 trash', body: '删除先挪进 trash，不直接 rm。', tags: ['global:规矩'] })
+  s.put({ id: 'q1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', pinned: true, title: '主人本名阿岚', body: '主人本名阿岚。', tags: ['global:主人'] })
+  s.put({ id: 'q2', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', pinned: true, title: '主人不吃肥肉和高油脂', body: '主人不能吃高蛋白高油脂、不吃肥肉。', tags: ['global:主人'] })
+  s.put({ id: 'q3', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', pinned: true, title: '删除先挪进 trash', body: '删除先挪进 trash，不直接 rm。', tags: ['global:规矩'] })
   s.setPersona({ base: '# 小助手\n只叫用户「老板」。', note: '测试' })
   return s
 }

@@ -2,7 +2,7 @@
 
 > 你的 AI 是不是每次开新对话就忘了你是谁？回响给它一块记得住你的记忆——存在你自己电脑里，不经过任何云端。
 
-0.3 预览版 · MIT · 零依赖 · 一条命令装上
+0.3.4 · MIT · 零依赖 · 一条命令装上
 
 ## 它解决什么
 
@@ -150,6 +150,12 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `hc_dream` | 把最近同主题的几件事归成一条 insight | — | `dryRun` `lookbackDays` |
 | `hc_archive` | 把用不上的卡收进归档（默认只演练） | `id` | `reason` `superseded_by` `confirm` |
 
+## 0.3.4 新增了什么
+
+- **说「主人亲口说的」要拿凭据**：新写 `source: owner` 的卡（以及从 `self` 升上来的）必须带 `verify_ref`；`quote:原话` 会拿去原话流水里逐字核，核不到就拒。老卡整卡回写、召回、`touch` 一律放行，不用迁移。缺证据不会被悄悄降级成 `self`——那等于把「他说的」偷换成「我推的」。
+- **卡上记出处**：新增可选字段 `src_ws` / `src_uid`，写入时自动记下会话；注入的热卡行尾印 `· ws:xxxxxxxx`（有值才印）。
+- **`verify_ref` 从「约定卡专用」放宽成通用证据字段**：期限类字段仍然只给约定卡。
+
 ## 这一版（0.3.0）新增了什么
 
 - **约定卡**：记欠着的事——谁欠、哪天到期、多久一次、怎么算结清。过了期限的单独摆出来，拖得最久的在前。**新建时必须给判据**：`cmd:` / `path:` / `rpid:` / `quote:` 四类能机器核的，或 `manual:原因`（只能人看，体检时单列成人工核；后面那句理由不能空）。老卡照常可读可改，只是体检会一直报「核不了」，等你有空补。
@@ -199,7 +205,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 以下命令**只在源码树里跑**——npm 包不带 `test/`、`demo/`、`eval/`（包只含 `index.js`、`lib/`、`cordis.patch.yml`、`README.md`、`NOTICE`、`LICENSE`）。
 
 ```bash
-node --test                    # 315 个测试全过
+node --test                    # 573 个测试（571 过；2 条是改前就红的旧账，见 CHANGELOG）
 node demo/simulate.mjs         # 10 项演示，用临时库，不碰真库
 node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 ```
@@ -217,7 +223,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 - 召回是词面驱动的：换个说法（「家在何方」对「住哪」）可能翻不到。
 - 单机单进程假设：多进程靠 `O_EXCL` 文件锁，不是分布式锁。
 - `stream.jsonl` 会存每一轮原话（单条截断 4000 字）。这是特性也是风险，见「隐私」。
-- 540 个测试覆盖的是核心路径，不是全覆盖。
+- 573 个测试覆盖的是核心路径，不是全覆盖。
 
 ## 隐私
 
@@ -230,7 +236,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 
 - 显示名：**回响**（HuiXiang）；npm 包名：`dsh-memory-huixiang`。
 - 插件 id 仍是 `cyber-hippocampus`：用户配置里写的是 id，改它会让已有配置全部失效，所以只改显示名与包名。
-- 0.3 预览版，配置与工具参数还可能变。
+- 0.3 预览版，配置与工具参数还可能变（当前 0.3.4）。
 
 ## License
 

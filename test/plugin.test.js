@@ -47,7 +47,7 @@ test('工具真的能写、能读回来', async () => {
   const wrote = await tools.get('hc_remember').execute({
     body: '主人六月生日。',
     kind: 'knowledge',
-    source: 'owner',
+    source: 'owner', verify_ref: 'manual:测试夹具',
     tags: ['生日'],
     title: '主人六月生日',
   })

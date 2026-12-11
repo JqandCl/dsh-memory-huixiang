@@ -14,10 +14,10 @@ const fresh = () => {
 
 const seeded = () => {
   const store = fresh()
-  store.put({ id: 'b1', kind: 'knowledge', source: 'owner', tags: ['global:生日'], title: '主人生日：六月十五号', body: '主人生日是 六月十五号，那天想普普通通陪着过。' })
-  store.put({ id: 'm1', kind: 'knowledge', source: 'owner', tags: ['ws:记忆'], title: '记忆整理要遵守什么', body: '记忆整理先看有没有重复，再看冲突，别合并改期。' })
-  store.put({ id: 'h1', kind: 'experience', source: 'owner', tags: ['南湖'], body: '主人带本鲸在南湖边走了很久，记得湖边那碗阳春面。' })
-  store.put({ id: 'c1', kind: 'knowledge', source: 'owner', tags: ['猫'], title: '猫', body: '主人说猫喜欢晒太阳。' })
+  store.put({ id: 'b1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['global:生日'], title: '主人生日：六月十五号', body: '主人生日是 六月十五号，那天想普普通通陪着过。' })
+  store.put({ id: 'm1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:记忆'], title: '记忆整理要遵守什么', body: '记忆整理先看有没有重复，再看冲突，别合并改期。' })
+  store.put({ id: 'h1', kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['南湖'], body: '主人带本鲸在南湖边走了很久，记得湖边那碗阳春面。' })
+  store.put({ id: 'c1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['猫'], title: '猫', body: '主人说猫喜欢晒太阳。' })
   return store
 }
 

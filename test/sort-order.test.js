@@ -14,7 +14,7 @@ test('排序是全序：三张卡不管从哪张喂进来，排出来都一样�
 })
 
 test('同档里主人亲口说的排前面', () => {
-  const owner = { id: 'z-owner', score: 0.86, source: 'owner', last_hit: 1 }
+  const owner = { id: 'z-owner', score: 0.86, source: 'owner', verify_ref: 'manual:测试夹具', last_hit: 1 }
   const self = { id: 'a-self', score: 0.88, source: 'self', last_hit: 9 }
   assert.ok(compareScored(owner, self) < 0, 'owner 应排在 self 前（同档）')
   assert.ok(compareScored(self, owner) > 0, '反过来应排在后面')
@@ -22,6 +22,6 @@ test('同档里主人亲口说的排前面', () => {
 
 test('跨档时分数说话：主人亲口也不能越过一整档', () => {
   const self = { id: 'a-self', score: 0.90, source: 'self', last_hit: 1 }
-  const owner = { id: 'z-owner', score: 0.82, source: 'owner', last_hit: 9 }
+  const owner = { id: 'z-owner', score: 0.82, source: 'owner', verify_ref: 'manual:测试夹具', last_hit: 9 }
   assert.ok(compareScored(self, owner) < 0, '高分 self 应排前面')
 })

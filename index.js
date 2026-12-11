@@ -10,7 +10,7 @@
  *   ⑥ 人格连续（BV1dDxC67Ep3）：底色 + 当前状态分开存，状态变更留史
  *   ⑦ 关系细节（BV1dDxC67Ep3）：知识/经历分开，矛盾保留，来源与有效期都标
  */
-import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine, BASIS, BASIS_CONFLICT, OWED_BY, KINDS, DUE_KINDS, checkCommitment, 归一期限, DUE_AT_ERR } from './lib/store.js'
+import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine, BASIS, BASIS_CONFLICT, OWED_BY, KINDS, DUE_KINDS, checkCommitment, checkOwnerEvidence, 归一期限, DUE_AT_ERR } from './lib/store.js'
 import { pickUnfinished, pickOverdueForHot } from './lib/prompt.js'
 import { hotForInjection, reserveHotSeat, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, CARD_STATUSES } from './lib/recall.js'
 import { localDay, occasionDays, streamLeads, isPrivateSession } from './lib/stream.js'
@@ -46,7 +46,10 @@ const CREATED_ERR = 'created 要写 ISO 时间串（例 2026-11-01T00:00:00.000Z
 const created入参错 = (v) => (v === undefined ? null : (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? null : CREATED_ERR))
 // 约定卡四条约定期字段（3.2 C4，2026-12-06）：两个工具层判据共用一份清单——
 // 「哪些字段只在约定卡上有意义」。写两遍就会有一条路漏判，前几批栽过。
-const 约定字段们 = (args) => ['due_kind', 'interval_days', 'last_done_at', 'verify_ref'].filter((k) => args[k] !== undefined && args[k] !== null && String(args[k]).trim() !== '')
+const 约定字段们 = (args) => ['due_kind', 'interval_days', 'last_done_at'].filter((k) => args[k] !== undefined && args[k] !== null && String(args[k]).trim() !== '')
+// verify_ref 不再算「约定卡专用」（2026-12-12，A1 甲）：约定卡要它算「怎么算做到了」，
+// 事实卡要它算「这条主人亲口说的凭什么核」——同一个字段两种用法，形状校验在 store.checkCommitment 里一份。
+// 原来的四字段清单是 3.2 C4 定的，那时它只服务约定；现在 owner 断言也要它，就不能再按 kind 拦。
 const 期限入参错 = (v) => {
   if (v === undefined || v === null) return null
   if (typeof v === 'string' && v.trim() === '') return null
@@ -349,7 +352,10 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     } catch { /* 记不上不能挡住写入 */ }
   }
 
-  const remember = (args) => {
+  // exec 只为拿 session id（2026-12-12，A1 丙）：卡上要记「哪个窗口写的」。
+  const remember = (args, exec) => {
+    // 出处窗口：引擎递进来的 session.id 优先，事件里最后一次见到的兜底（与 hc_recall 同一口径）。
+    const 本次ws = exec?.agent?.session?.id || lastSessionId || ''
     let body = clean(args.body)
     if (!body) return { ok: false, error: 'body 不能为空' }
     if (looksLikeMachineNoise(body)) {
@@ -473,6 +479,11 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         if (创建错) return { ok: false, error: 创建错 }
         // 来源只往上升：主人亲口说过，就再也不能退回 self。判定要在冲突校验之前，用的是「这次写完的 source」。
         const 去重src = args.source === 'owner' ? 'owner' : (dupe.source || 'self')
+        // owner 断言要可核（2026-12-12，A1 甲）：这条分支不走 checkCommitment，更容易「静默吞」
+        // （index.js:37 那条注释自认过）。判据只一份，在 checkOwnerEvidence 里，两条写入路径同一句话。
+        // 证据以「这次传的」为准，没传就认卡上已有的那张（上一轮已落盘的 quote:/manual: 不该因为这次没重传就作废）。
+        const 出处问题 = checkOwnerEvidence({ source: 去重src, verify_ref: args.verify_ref ?? dupe.verify_ref }, dupe, store)
+        if (出处问题) return { ok: false, error: 出处问题 }
         if (本次basis && (BASIS_CONFLICT[去重src] || []).includes(本次basis)) {
           return { ok: false, error: 'basis=' + 本次basis + ' 与 source=' + 去重src + ' 矛盾：' + (去重src === 'self' ? '本鲸自己推的卡不可能出自他口；两个人一起定的用 joint_agreement' : '主人的原话不可能是我说的或我提的；他要我代说用 delegated_narration') }
         }
@@ -488,7 +499,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         // 知识卡带「期限类型 / 验法」是数据脏，不是多写了点东西。两条写入路径同一句话。
         const 传了约定字段 = 约定字段们(args)
         if (传了约定字段.length && kind !== 'commitment') {
-          return { ok: false, error: 传了约定字段.join(' / ') + ' 只给约定卡用（kind: commitment）；这张是 ' + kind + '，约定字段对它没有意义' }
+          return { ok: false, error: 传了约定字段.join(' / ') + ' 只给约定卡用（kind: commitment）；这张是 ' + kind + '，期限字段对它没有意义' }
         }
         // 链接上限 10 条：新链在前，多出来的被 slice 丢掉，丢了几条要写进 note（2026-12-06，复核观察 ⑤）。
         const 并集 = Array.isArray(args.links) && args.links.length
@@ -499,6 +510,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           ...dupe,
           kind,
           source: 去重src,
+          // 出处窗口（2026-12-12，A1 丙）：只有老卡没有时才补，已有值由 store.put 兜着不改。
+          ...(dupe.src_ws ? {} : (本次ws ? { src_ws: 本次ws } : {})),
           ...(本次sourceType ? { source_type: 本次sourceType } : {}),
           ...(本次basis ? { basis: 本次basis } : {}),
           // owed_by 同样三态：没传就保留旧卡的，别把「谁欠」抹掉。
@@ -528,7 +541,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           ...(typeof args.verify_ref === 'string' && clean(args.verify_ref) ? { verify_ref: clean(args.verify_ref) } : {}),
           // kind 从约定卡降成别的（2026-12-06 第七轮，千问 C2 / Kimi）：旧 due_at 不清就留在这张卡上，
           // 字段语义被污染。逾期栏只认 commitment，所以它不会进栏，但数据脏了——清了才算真降级。
-          ...(kind !== 'commitment' ? { due_at: '', due_kind: '', interval_days: undefined, last_done_at: '', verify_ref: '' } : {}),
+          // verify_ref 不跟着清（2026-12-12）：它现在是 owner 断言的证据，降级时擦掉等于把出处抹了。
+          ...(kind !== 'commitment' ? { due_at: '', due_kind: '', interval_days: undefined, last_done_at: '' } : {}),
           // 命中也是一次「写这条」：把窗口推到现在，但它不是「被想起」，不动 last_hit 之外的语义。
           last_write: Date.now(),
         }
@@ -664,12 +678,16 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
     // 约定卡四个新字段（3.2 C4，2026-12-06）只在约定卡上有意义：与 due_at 同口径。
     const 传了约定字段 = 约定字段们(args)
     if (传了约定字段.length && 目标kind !== 'commitment') {
-      return { ok: false, error: 传了约定字段.join(' / ') + ' 只给约定卡用（kind: commitment）；这张是 ' + 目标kind + '，约定字段对它没有意义' }
+      return { ok: false, error: 传了约定字段.join(' / ') + ' 只给约定卡用（kind: commitment）；这张是 ' + 目标kind + '，期限字段对它没有意义' }
     }
     // 四个新字段也交给 checkCommitment（3.2 C4）：判据只有一份（lib/store.js），工具层只负责把
     // 抛出来的错变成人话——这里带上是为了拿到 ok:false 而不是「执行失败」。
     const 约定问题 = checkCommitment({ kind: 目标kind, owed_by: 本次owedBy, body, status: args.status, status_note: args.status_note, due_at: args.due_at, due_kind: args.due_kind, interval_days: args.interval_days, last_done_at: args.last_done_at, verify_ref: args.verify_ref }, prev)
     if (约定问题) return { ok: false, error: 约定问题 }
+    // owner 断言要可核（2026-12-12，A1 甲）：从 self 升上来或新建就是 owner，必须有判据；quote: 还要真核。
+    // 只在这条路上判不够——去重路与直调 store.put 各有一条，判据都在 store.checkOwnerEvidence 里。
+    const 出处问题 = checkOwnerEvidence({ source: src, verify_ref: args.verify_ref ?? prev?.verify_ref }, prev, store)
+    if (出处问题) return { ok: false, error: 出处问题 }
     // links 上限 10 条要说话（2026-12-06 第十轮，A 第二件）：去重路那边有截断提示，主路原来直接 slice，
     // 传 11 条时第 11 条静默消失、note 一个字不提，调用方以为连上了。两条路同一口径：新链在前、只留 10 条。
     const 要连的 = Array.isArray(args.links) ? [...new Set(args.links.map(clean).filter(Boolean))] : null
@@ -684,6 +702,8 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       // kind / tags 也是三态：续写不传就继承旧卡（以前会清空 tags、把 knowledge 改成 experience）。
       kind: 目标kind,
       source: src,
+      // 出处窗口（2026-12-12，A1 丙）：新建才落，续写由 prev 带着走（store.put 也保真，双保险在一条口径上）。
+      ...(本次ws ? { src_ws: 本次ws } : {}),
       ...(本次sourceType ? { source_type: 本次sourceType } : (prev?.source_type ? { source_type: prev.source_type } : {})),
       // basis 同样是三态：没传就继承旧卡，别把已有的依据抹掉。
       ...(本次basis ? { basis: 本次basis } : (prev?.basis ? { basis: prev.basis } : {})),
@@ -851,7 +871,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         },
       }),
       isConcurrencySafe: () => false,
-      execute: async (args) => remember(args),
+      execute: async (args, exec) => remember(args, exec),
     },
     {
       name: 'hc_recall',
@@ -1167,10 +1187,12 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
       },
       output: TEXT({ type: 'object' }),
       isConcurrencySafe: () => false,
-      execute: async (args) => {
+      execute: async (args, exec) => {
         // 0 会被 || 改写成 14，负数会让窗口取反（2026-11-21 #5）。
         const days = Math.min(365, Math.max(1, Math.trunc(Number(args.lookbackDays) || 14)))
-        return { ok: true, ...dreamPass(store, { dryRun: args.dryRun !== false, lookbackDays: days }) }
+        // 出处窗口（2026-12-12，A1 丙）：归纳卡也记是哪个窗口梦出来的。
+        const srcWs = exec?.agent?.session?.id || lastSessionId || ''
+        return { ok: true, ...dreamPass(store, { dryRun: args.dryRun !== false, lookbackDays: days, srcWs }) }
       },
     },
     {

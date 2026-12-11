@@ -12,7 +12,7 @@ import { apply } from '../index.js'
 import { maybeDream } from '../lib/autodream.js'
 
 const mk = () => new HippocampusStore(mkdtempSync(join(tmpdir(), 'hc-fix-')))
-const CARD = { kind: 'knowledge', source: 'owner', tags: ['测试'], title: '西溪湿地的摇橹船', body: '那天下了小雨，船娘唱了一段。' }
+const CARD = { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['测试'], title: '西溪湿地的摇橹船', body: '那天下了小雨，船娘唱了一段。' }
 
 test('必修①：归档时索引写不进去，卡必须还在活库（回滚或先写索引）', () => {
   const store = mk()
@@ -174,7 +174,7 @@ test('必修⑭：多说法召回时，归档指针不能混进 matched 的 item
 
 test('必修⑮：归档指针要保住来源，主人亲口的卡不能变成「本鲸推的」', () => {
   const store = mk()
-  store.put({ id: 's1', ...CARD, source: 'owner', source_type: '主人原话', source_date: '2026-11-20' })
+  store.put({ id: 's1', ...CARD, source: 'owner', verify_ref: 'manual:测试夹具', source_type: '主人原话', source_date: '2026-11-20' })
   assert.equal(store.archive('s1'), true)
   const p = store.archiveIndex().find((x) => x && x.id === 's1')
   assert.equal(p.source, 'owner', '指针没记来源，归档兜底只能硬写 self，证据等级被压低')

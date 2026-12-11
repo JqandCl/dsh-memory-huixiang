@@ -11,7 +11,9 @@ import assert from 'node:assert/strict'
 const EXPECTED = [
   // 2026-12-06 3.2 C4：due_at 之后加四个（due_kind / interval_days / last_done_at / verify_ref）——
   // 同属「加字段，不是调顺序」：现有 key 一个没挪位，新 key 插在各自语义相邻的位置。
-  'kind', 'source', 'source_type', 'basis', 'tags', 'weight', 'last_hit', 'created', 'valid_until', 'due_at',
+  // 2026-12-12 A1 丙：source 之后加 src_ws / src_uid（出处窗口），同样是「加字段」——
+  // 现有 key 相对顺序一个没挪，新 key 插在语义相邻处（source 说的是谁说的，这两个说哪个窗口写的）。
+  'kind', 'source', 'src_ws', 'src_uid', 'source_type', 'basis', 'tags', 'weight', 'last_hit', 'created', 'valid_until', 'due_at',
   'due_kind', 'interval_days', 'last_done_at', 'verify_ref',
   'condition', 'source_date', 'supersedes', 'superseded_by', 'quote', 'conflict',
   'status', 'status_at', 'status_note', 'owed_by', 'sourceIds', 'links',

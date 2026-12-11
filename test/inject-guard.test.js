@@ -41,7 +41,7 @@ const withCap = (cap, fn) => {
 }
 
 const card = (id, title, over = {}) => ({
-  id, title, body: '', source: 'owner', live_weight: 1,
+  id, title, body: '', source: 'owner', verify_ref: 'manual:测试夹具', live_weight: 1,
   conflict: false, valid_until: '', condition: '', ...over,
 })
 
@@ -189,7 +189,7 @@ test('source_type 落卡：存得进读得出，老卡不补字段、不改写',
     assert.ok(rawNew.includes('source_type: no-evidence'))
     assert.equal(store.get('n1').source_type, 'no-evidence')
 
-    store.put({ id: 'o1', kind: 'knowledge', source: 'owner', tags: ['t'], title: '老卡', body: '事实', weight: 1, last_hit: Date.now() })
+    store.put({ id: 'o1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['t'], title: '老卡', body: '事实', weight: 1, last_hit: Date.now() })
     const rawOld = readFileSync(join(dir, 'notes', 'o1.md'), 'utf8')
     assert.ok(!rawOld.includes('source_type'))
     assert.equal(store.get('o1').source_type, undefined)
@@ -234,7 +234,7 @@ test('不传 source_type 时不出现任何多余标记（固定基线 fixture�
   const stats = {}
   const text = renderSnapshot(baseArgs(stubStore(), {
     hot: [card('h1', '热卡一', { live_weight: 1.2 })],
-    briefs: [brief('b1', '便签一'), brief('b2', '便签二', { source: 'owner', live_weight: 0.6 }), brief('b3', '便签三', { conflict: true, live_weight: 0.5 })],
+    briefs: [brief('b1', '便签一'), brief('b2', '便签二', { source: 'owner', verify_ref: 'manual:测试夹具', live_weight: 0.6 }), brief('b3', '便签三', { conflict: true, live_weight: 0.5 })],
     catalog: [cat('c1', '目录一', true), cat('c2', '目录二'), cat('c3', '目录三')],
     catalogTotal: 7,
     stats,

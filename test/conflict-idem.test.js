@@ -26,7 +26,7 @@ async function setup() {
   return { tools, store: new HippocampusStore(dataDir), dataDir }
 }
 
-const 矛盾 = { kind: 'knowledge', source: 'owner', tags: ['ws:矛盾测'], body: '周四值班。', conflict: true }
+const 矛盾 = { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:矛盾测'], body: '周四值班。', conflict: true }
 
 test('conflict:true 的同一次重发只落一张卡（幂等命中）', async () => {
   const { tools, store } = await setup()
@@ -64,7 +64,7 @@ test('ops.jsonl 超 2000 行自动滚到末 1000 行', async () => {
   writeFileSync(opsPath, fake.join('\n') + '\n')
   const { ctx, tools } = fakeCtx()
   await apply(ctx, { dataDir })
-  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:滚动'], body: '滚动测试。' })
+  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:滚动'], body: '滚动测试。' })
   const lines = readFileSync(opsPath, 'utf8').split('\n').filter(Boolean)
   assert.ok(lines.length <= 1010, '应当滚到 1000 行 + 新写的那条，实际 ' + lines.length)
   assert.ok(lines.length >= 990, '不许滚得比保留量还少，实际 ' + lines.length)

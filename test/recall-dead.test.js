@@ -16,10 +16,10 @@ const fresh = () => {
 
 test('被接替的卡默认不召回，includeSuperseded 时仍能翻到', () => {
   const store = fresh()
-  store.put({ id: 'old', kind: 'knowledge', source: 'owner', tags: ['周报'], body: '周报要写三段。' })
-  store.put({ id: 'new', kind: 'knowledge', source: 'owner', tags: ['周报'], body: '周报改成一段加数字。', supersedes: 'old' })
+  store.put({ id: 'old', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['周报'], body: '周报要写三段。' })
+  store.put({ id: 'new', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['周报'], body: '周报改成一段加数字。', supersedes: 'old' })
   // 把 old 标成已被 new 接替
-  store.put({ id: 'old', kind: 'knowledge', source: 'owner', tags: ['周报'], body: '周报要写三段。', superseded_by: 'new' })
+  store.put({ id: 'old', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['周报'], body: '周报要写三段。', superseded_by: 'new' })
 
   const plain = recallByCue(store, '周报怎么写')
   assert.equal(plain.items.some((i) => i.id === 'old'), false, '死卡不该出现在默认召回里')
@@ -31,16 +31,16 @@ test('被接替的卡默认不召回，includeSuperseded 时仍能翻到', () =>
 
 test('过期卡默认不召回', () => {
   const store = fresh()
-  store.put({ id: 'exp', kind: 'knowledge', source: 'owner', tags: ['值班'], body: '这周三是本鲸值班。', valid_until: '2026-01-01' })
+  store.put({ id: 'exp', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['值班'], body: '这周三是本鲸值班。', valid_until: '2026-01-01' })
   assert.equal(recallByCue(store, '值班').items.some((i) => i.id === 'exp'), false)
   assert.equal(recallByCue(store, '值班', { includeSuperseded: true }).items.some((i) => i.id === 'exp'), true)
 })
 
 test('热注入和召回用同一把尺子', () => {
   const store = fresh()
-  store.put({ id: 'old', kind: 'knowledge', source: 'owner', tags: ['计划'], body: '下周去临海。' })
-  store.put({ id: 'new', kind: 'knowledge', source: 'owner', tags: ['计划'], body: '改成去高邮。', supersedes: 'old' })
-  store.put({ id: 'old', kind: 'knowledge', source: 'owner', tags: ['计划'], body: '下周去临海。', superseded_by: 'new' })
+  store.put({ id: 'old', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['计划'], body: '下周去临海。' })
+  store.put({ id: 'new', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['计划'], body: '改成去高邮。', supersedes: 'old' })
+  store.put({ id: 'old', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['计划'], body: '下周去临海。', superseded_by: 'new' })
   const injected = hotForInjection(store, { limit: 3 }).map((c) => c.id)
   assert.equal(injected.includes('old'), false, '死卡不该被自动注入')
   assert.equal(injected.includes('new'), true)
@@ -55,8 +55,8 @@ test('isDead 判据：接替与过期都算死，正常卡不算', () => {
 
 test('过期卡也不进热注入（两把尺子同一把）', () => {
   const store = fresh()
-  store.put({ id: 'exp2', kind: 'knowledge', source: 'owner', tags: ['会议'], body: '周五三点开评审。', valid_until: '2026-01-01' })
-  store.put({ id: 'live1', kind: 'knowledge', source: 'owner', tags: ['会议'], body: '周六四点复盘。' })
+  store.put({ id: 'exp2', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['会议'], body: '周五三点开评审。', valid_until: '2026-01-01' })
+  store.put({ id: 'live1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['会议'], body: '周六四点复盘。' })
   const injected = hotForInjection(store, { limit: 3 }).map((c) => c.id)
   assert.equal(injected.includes('exp2'), false, '过期卡不该被自动注入')
   assert.equal(injected.includes('live1'), true)

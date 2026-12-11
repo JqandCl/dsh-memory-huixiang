@@ -11,7 +11,7 @@ import { renderSnapshot } from '../lib/prompt.js'
 import { maybeDream } from '../lib/autodream.js'
 
 const mk = () => new HippocampusStore(mkdtempSync(join(tmpdir(), 'hc-fix2-')))
-const CARD = { kind: 'knowledge', source: 'owner', tags: ['测试'], title: '西溪湿地的摇橹船', body: '那天下了小雨，船娘唱了一段。' }
+const CARD = { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['测试'], title: '西溪湿地的摇橹船', body: '那天下了小雨，船娘唱了一段。' }
 
 test('复核MUST：gitSnapshot 必须在卡片锁外调用（两次 git 各 5s 会顶过 LOCK_STALE_MS）', () => {
   const src = readFileSync(new URL('../lib/store.js', import.meta.url), 'utf8')

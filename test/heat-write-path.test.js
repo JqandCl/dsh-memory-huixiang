@@ -27,14 +27,14 @@ function freshStore() {
 }
 
 function touchWeight(store, card) {
-  store.put({ id: card.id, title: card.title, body: card.body, source: card.source, kind: card.kind, weight: 1, last_hit: NOW - card.days * DAY })
+  store.put({ id: card.id, title: card.title, body: card.body, source: card.source, kind: card.kind, weight: 1, last_hit: NOW - card.days * DAY, ...(card.verify_ref ? { verify_ref: card.verify_ref } : {}) })
   const saved = store.touch(card.id, NOW)
   return saved && saved.weight
 }
 
 test('批六⑤ 写路径按 kind 衰减：87 天没想起的知识卡被想起，加完是 1.1 不是 0.66', () => {
   const store = freshStore()
-  const w = touchWeight(store, { id: 'k87', title: '知识卡 87 天', body: '正文', source: 'owner', kind: 'knowledge', days: 87 })
+  const w = touchWeight(store, { id: 'k87', title: '知识卡 87 天', body: '正文', source: 'owner', verify_ref: 'manual:测试夹具', kind: 'knowledge', days: 87 })
   const want = 0.5 + DEFAULT_HEAT.rehearseBoost
   const wrong = Math.pow(2, -87 / 21) + DEFAULT_HEAT.rehearseBoost
   assert.ok(Math.abs(w - want) < 1e-9, 'knowledge 卡 87 天后再被想起，weight 应是 ' + want + '（半衰期 ' + HALF_LIFE_BY_KIND.knowledge + ' 天）；实际 ' + w + '（若按默认 21 天会是 ' + wrong.toFixed(4) + '）')

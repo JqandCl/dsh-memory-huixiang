@@ -19,7 +19,7 @@ const stubStore = () => ({
 })
 
 const mk = (id, over = {}) => ({
-  id, title: '钉住卡 ' + id, source: 'owner', pinned: true, live_weight: 4,
+  id, title: '钉住卡 ' + id, source: 'owner', verify_ref: 'manual:测试夹具', pinned: true, live_weight: 4,
   conflict: false, valid_until: '', last_write: 1000, ...over,
 })
 

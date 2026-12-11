@@ -34,9 +34,9 @@ const age = (store, id, days) => {
 
 test('窗口放宽到 7 天：6 天前记过同一句话，再记一次仍算重复', async () => {
   const { tools, store } = await setup()
-  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:七'], body: '主人说周四去体检。' })
+  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:七'], body: '主人说周四去体检。' })
   age(store, a.id, 6)
-  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:七'], body: '主人说周四去体检。' })
+  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:七'], body: '主人说周四去体检。' })
   assert.equal(b.dedupe, true)
   assert.equal(b.id, a.id)
   assert.equal(store.all().length, 1)
@@ -44,9 +44,9 @@ test('窗口放宽到 7 天：6 天前记过同一句话，再记一次仍算重
 
 test('超过 7 天同一句话是新的一笔，不再并进旧卡', async () => {
   const { tools, store } = await setup()
-  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:八'], body: '主人说周四去体检。' })
+  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:八'], body: '主人说周四去体检。' })
   age(store, a.id, 8)
-  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:八'], body: '主人说周四去体检。' })
+  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:八'], body: '主人说周四去体检。' })
   assert.ok(!b.dedupe, '过了窗口就不该并')
   assert.notEqual(b.id, a.id)
   assert.equal(store.all().length, 2)
@@ -54,8 +54,8 @@ test('超过 7 天同一句话是新的一笔，不再并进旧卡', async () =>
 
 test('相似但不同的卡：新建 + 给合并/接替建议，不吞新卡', async () => {
   const { tools, store } = await setup()
-  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:相似'], body: '主人说周四去体检，在二号楼。' })
-  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:相似'], body: '周四去体检，主人说在二号楼做。' })
+  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:相似'], body: '主人说周四去体检，在二号楼。' })
+  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:相似'], body: '周四去体检，主人说在二号楼做。' })
   assert.ok(!b.dedupe, '相似不等于同一件事，必须保留新卡')
   assert.equal(store.all().length, 2)
   assert.ok(b.suggest_merge && b.suggest_merge.id === a.id, '应指回相似旧卡：' + JSON.stringify(b))
@@ -67,10 +67,10 @@ test('相似但不同的卡：新建 + 给合并/接替建议，不吞新卡', a
 
 test('死卡不会出现在合并建议里', async () => {
   const { tools, store } = await setup()
-  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:死'], body: '主人说周四去体检，在二号楼。' })
+  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:死'], body: '主人说周四去体检，在二号楼。' })
   const card = store.get(a.id)
   store.put({ ...card, superseded_by: 'm-dead-x', valid_until: '2026-01-01' })
-  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:死'], body: '周四去体检，主人说在二号楼做。' })
+  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:死'], body: '周四去体检，主人说在二号楼做。' })
   assert.ok(!b.suggest_merge, '别建议合并到一张已经死掉的卡')
 })
 
@@ -80,8 +80,8 @@ test('注入时只有「本鲸推的 + 没写边界」标临时情报；owner / 
   store.ensure()
   const hot = [
     { id: 'x1', title: '那家米店周末排队', body: '那家米店周末排队', source: 'self', weight: 3, live_weight: 3, tags: ['ws:吃'], conflict: false },
-    { id: 'x2', title: '主人公司在城西', body: '主人公司在城西', source: 'owner', weight: 3, live_weight: 3, tags: ['ws:工作'], conflict: false, condition: '换工作就不成立' },
-    { id: 'x3', title: '主人本名阿岚', body: '主人本名阿岚', source: 'owner', weight: 4, live_weight: 4, tags: ['global:主人'], conflict: false },
+    { id: 'x2', title: '主人公司在城西', body: '主人公司在城西', source: 'owner', verify_ref: 'manual:测试夹具', weight: 3, live_weight: 3, tags: ['ws:工作'], conflict: false, condition: '换工作就不成立' },
+    { id: 'x3', title: '主人本名阿岚', body: '主人本名阿岚', source: 'owner', verify_ref: 'manual:测试夹具', weight: 4, live_weight: 4, tags: ['global:主人'], conflict: false },
     { id: 'x4', title: '删除先挪进 trash', body: '删除先挪进 trash', source: 'self', pinned: true, weight: 4, live_weight: 4, tags: ['global:规矩'], conflict: false },
   ]
   const text = renderSnapshot({ store, hot })

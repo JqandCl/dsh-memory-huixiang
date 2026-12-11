@@ -21,7 +21,7 @@ async function setup() {
   const { ctx, tools } = fakeCtx()
   await apply(ctx, { dataDir: mkdtempSync(join(tmpdir(), 'hc-cues-')) })
   await tools.get('hc_remember').execute({
-    kind: 'knowledge', source: 'owner', tags: ['ws:忌口'], body: '主人不能吃高蛋白、高油脂，也不吃肥肉。',
+    kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:忌口'], body: '主人不能吃高蛋白、高油脂，也不吃肥肉。',
   })
   return tools
 }
@@ -40,7 +40,7 @@ test('多路命中同一张卡只出一条，且按最高分排、tried 去重',
   const tools = await setup()
   // 再加一张同时被两路命中的卡：分数更高，应排第一
   await tools.get('hc_remember').execute({
-    kind: 'knowledge', source: 'owner', tags: ['肥肉', '高油脂'], body: '肥肉和高油脂都别给主人。',
+    kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['肥肉', '高油脂'], body: '肥肉和高油脂都别给主人。',
   })
   const r = await tools.get('hc_recall').execute({ cue: '肥肉', cues: ['高油脂', '肥肉'] })
   const ids = r.items.map((i) => i.id)
@@ -53,8 +53,8 @@ test('多路命中同一张卡只出一条，且按最高分排、tried 去重',
 test('status：有结果但没有一路 matched，只能是 ambiguous，不能报 matched', async () => {
   const tools = await setup()
   // 两张只靠同名标签命中的卡（分低、彼此接近）⇒ 单独查就是 ambiguous
-  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:临海'], body: '甲说法。' })
-  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:临海'], body: '乙说法。' })
+  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:临海'], body: '甲说法。' })
+  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:临海'], body: '乙说法。' })
   const alone = await tools.get('hc_recall').execute({ cue: '临海' })
   assert.equal(alone.status, 'ambiguous', '两张同分卡要先构出 ambiguous 场景')
   // 搭一个完全无关的 cue：真实行为不变，不能被错报成 matched（也不能因此给卡加权）
@@ -72,8 +72,8 @@ test('cues 不是数组就直接报错，别假装查了', async () => {
 
 test('cues 也照 includeSuperseded 走：默认翻不到死卡，审计能翻到', async () => {
   const tools = await setup()
-  await tools.get('hc_remember').execute({ id: 'old-1', kind: 'knowledge', source: 'owner', body: '旧说法：办公室在二号楼。' })
-  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '新说法：办公室搬到五号楼。', supersedes: 'old-1' })
+  await tools.get('hc_remember').execute({ id: 'old-1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '旧说法：办公室在二号楼。' })
+  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '新说法：办公室搬到五号楼。', supersedes: 'old-1' })
 
   const plain = await tools.get('hc_recall').execute({ cue: '办公室', cues: ['在几号楼'] })
   assert.equal(plain.items.some((i) => i.id === 'old-1'), false)

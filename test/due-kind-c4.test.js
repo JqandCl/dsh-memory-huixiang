@@ -117,8 +117,8 @@ test('⑦ 同 body 十秒内补 due_kind：不被当重试吞掉（幂等键要�
 
 test('⑧ 去重分支也判约定字段：老知识卡再提一次时传 due_kind 同样拒', async () => {
   const { tools } = await setup()
-  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '仓库搬到城西。' })
-  const r = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '仓库搬到城西。', due_kind: 'exact' })
+  await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '仓库搬到城西。' })
+  const r = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '仓库搬到城西。', due_kind: 'exact' })
   assert.equal(r.ok, false, '去重路径不判就等于给知识卡开了个后门')
   assert.match(r.error, /只给约定卡用/)
 })

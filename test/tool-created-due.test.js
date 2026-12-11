@@ -79,10 +79,10 @@ test('④ 非 ISO 的 due_at：拒写，并说清要写什么格式', async () =
 
 test('⑤ 旧卡带悬空链：去重命中不再整次写失败，悬空那条被跳过', async () => {
   const { tools, store } = await setup()
-  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:链'], body: '仓库搬到城西。' })
-  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:链'], body: '办公室在二号楼。', links: [b.id] })
+  const b = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:链'], body: '仓库搬到城西。' })
+  const a = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:链'], body: '办公室在二号楼。', links: [b.id] })
   store.remove(b.id)
-  const again = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', tags: ['ws:链'], body: '办公室在二号楼。' })
+  const again = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['ws:链'], body: '办公室在二号楼。' })
   assert.equal(again.ok, true, '旧悬空链是旧账，不该让今天这次正常写入失败')
   assert.equal(again.dedupe, true)
   assert.deepEqual(store.get(a.id).links, [], '指着已删卡的那条该被跳过')
@@ -93,7 +93,7 @@ test('⑥ 显式传一条不存在的链：仍然拒写', async () => {
   const { tools, store } = await setup()
   let 结果 = null
   try {
-    结果 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '链到一张不存在的卡。', links: ['no-such-card'] })
+    结果 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '链到一张不存在的卡。', links: ['no-such-card'] })
   } catch (e) {
     结果 = { ok: false, error: e.message }
   }

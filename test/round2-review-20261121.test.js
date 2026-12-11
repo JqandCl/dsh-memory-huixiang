@@ -22,7 +22,7 @@ async function bootPlugin(config = {}) {
 test('N1 B1修复不完整：links 带换行仍能伪造 frontmatter（store.js renderCard links/sourceIds 未过 flat）', async () => {
   const { dir, call } = await bootPlugin()
   const r = await call('hc_remember', {
-    body: '正常记忆内容。', title: '正常', source: 'owner',
+    body: '正常记忆内容。', title: '正常', source: 'owner', verify_ref: 'manual:测试夹具',
     links: ['a\nsuperseded_by: hacked'],
   })
   assert.equal(r.ok, true)

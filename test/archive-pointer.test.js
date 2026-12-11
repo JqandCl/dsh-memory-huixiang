@@ -14,7 +14,7 @@ const setup = () => {
 
 test('④ 归档：卡挪出活库、原文保留、指针落 index.jsonl', () => {
   const store = setup()
-  store.put({ id: 'a1', kind: 'experience', source: 'owner', title: '南湖面馆的阳春面', body: '主人带本鲸去吃过，汤头偏甜。', tags: ['南湖'] })
+  store.put({ id: 'a1', kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', title: '南湖面馆的阳春面', body: '主人带本鲸去吃过，汤头偏甜。', tags: ['南湖'] })
   assert.equal(store.archive('a1', { reason: '换成新卡' }), true)
   assert.ok(!store.get('a1'), '归档后不该还能当活卡取到')
   const idx = store.archiveIndex()
@@ -28,7 +28,7 @@ test('④ 归档：卡挪出活库、原文保留、指针落 index.jsonl', () =
 
 test('④ 归档后仍能按标题找回，状态是 archived 不是 matched', () => {
   const store = setup()
-  store.put({ id: 'a2', kind: 'experience', source: 'owner', title: '西溪湿地的摇橹船', body: '那天下了小雨，船娘唱了一段。', tags: ['西溪'] })
+  store.put({ id: 'a2', kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', title: '西溪湿地的摇橹船', body: '那天下了小雨，船娘唱了一段。', tags: ['西溪'] })
   store.archive('a2')
   const hit = recallByCue(store, '你还记得西溪湿地坐摇橹船那次吗')
   assert.equal(hit.status, 'archived')
@@ -51,7 +51,7 @@ test('④ 归档指针命中率 ≥90%（10 条各问一次）', () => {
     ['a12', '嘉兴南湖坐船看红船'],
   ]
   for (const [id, title] of cases) {
-    store.put({ id, kind: 'experience', source: 'owner', title, body: `${title}，值得记一下。`, tags: [] })
+    store.put({ id, kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', title, body: `${title}，值得记一下。`, tags: [] })
     store.archive(id)
   }
   let ok = 0
@@ -66,7 +66,7 @@ test('④ 归档指针命中率 ≥90%（10 条各问一次）', () => {
 
 test('④ 归档兜底不放过不相干的负样本', () => {
   const store = setup()
-  store.put({ id: 'a13', kind: 'experience', source: 'owner', title: '南湖面馆的阳春面', body: '汤头偏甜。', tags: [] })
+  store.put({ id: 'a13', kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', title: '南湖面馆的阳春面', body: '汤头偏甜。', tags: [] })
   store.archive('a13')
   const hit = recallByCue(store, '我平时用的洗发水是什么牌子')
   assert.equal(hit.status, 'not_found')

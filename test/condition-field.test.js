@@ -30,8 +30,8 @@ test('注入里条件写在标题后面，没有条件就不加尾巴', () => {
   const { dir, store } = fresh()
   try {
     const now = Date.now()
-    const withCond = { id: 'a', kind: 'knowledge', source: 'owner', title: '主人不能吃高蛋白', body: 'x', condition: '体检指标恢复后', weight: 2, last_hit: now, live_weight: 2 }
-    const noCond = { id: 'b', kind: 'knowledge', source: 'owner', title: '主人是男孩子', body: 'y', weight: 2, last_hit: now, live_weight: 2 }
+    const withCond = { id: 'a', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', title: '主人不能吃高蛋白', body: 'x', condition: '体检指标恢复后', weight: 2, last_hit: now, live_weight: 2 }
+    const noCond = { id: 'b', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', title: '主人是男孩子', body: 'y', weight: 2, last_hit: now, live_weight: 2 }
     const text = renderSnapshot({ store, hot: [withCond, noCond], chainLines: 0, now })
     assert.match(text, /主人不能吃高蛋白｜不成立：体检指标恢复后/)
     assert.doesNotMatch(text, /主人是男孩子｜不成立/)

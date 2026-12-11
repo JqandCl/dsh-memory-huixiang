@@ -28,13 +28,13 @@ store.setPersona({
   note: '装海马体那天',
 })
 
-store.put({ id: 'm-birthday', kind: 'knowledge', source: 'owner', tags: ['生日', '主人'], title: '主人六月生日', body: '主人说他的生日在六月，具体哪天没说。', last_hit: clock, created: new Date(clock).toISOString() })
-store.put({ id: 'm-westlake', kind: 'experience', source: 'owner', tags: ['南湖', '面馆'], title: '南湖边那碗阳春面', body: '主人带本鲸在南湖边吃了一碗阳春面，说下次还来。', last_hit: clock, created: new Date(clock).toISOString() })
-store.put({ id: 'm-move-old', kind: 'knowledge', source: 'owner', tags: ['搬家'], title: '说要搬去云州', body: '主人说想搬去云州。', last_hit: clock, created: new Date(clock).toISOString(), valid_until: new Date(clock).toISOString().slice(0, 10) })
-store.put({ id: 'm-move-new', kind: 'knowledge', source: 'owner', tags: ['搬家'], title: '又说不搬了', body: '主人改口说暂时不搬了，钱不够。', last_hit: clock, created: new Date(clock).toISOString(), conflict: true, supersedes: 'm-move-old' })
+store.put({ id: 'm-birthday', kind: 'knowledge', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['生日', '主人'], title: '主人六月生日', body: '主人说他的生日在六月，具体哪天没说。', last_hit: clock, created: new Date(clock).toISOString() })
+store.put({ id: 'm-westlake', kind: 'experience', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['南湖', '面馆'], title: '南湖边那碗阳春面', body: '主人带本鲸在南湖边吃了一碗阳春面，说下次还来。', last_hit: clock, created: new Date(clock).toISOString() })
+store.put({ id: 'm-move-old', kind: 'knowledge', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['搬家'], title: '说要搬去云州', body: '主人说想搬去云州。', last_hit: clock, created: new Date(clock).toISOString(), valid_until: new Date(clock).toISOString().slice(0, 10) })
+store.put({ id: 'm-move-new', kind: 'knowledge', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['搬家'], title: '又说不搬了', body: '主人改口说暂时不搬了，钱不够。', last_hit: clock, created: new Date(clock).toISOString(), conflict: true, supersedes: 'm-move-old' })
 // 很久以前的一件小事，故意做成冷的
 const ancient = clock - 300 * DAY_MS
-store.put({ id: 'm-school', kind: 'experience', source: 'owner', tags: ['小学', '银杏'], title: '小学门口的银杏', body: '主人说他小学门口有棵银杏，秋天叶子落一地。', weight: 1, last_hit: ancient, created: new Date(ancient).toISOString() })
+store.put({ id: 'm-school', kind: 'experience', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['小学', '银杏'], title: '小学门口的银杏', body: '主人说他小学门口有棵银杏，秋天叶子落一地。', weight: 1, last_hit: ancient, created: new Date(ancient).toISOString() })
 
 console.log(`\n库目录：${dir}\n`)
 
@@ -52,8 +52,8 @@ for (let session = 1; session <= 30; session += 1) {
   store.appendChain(a, a === 'owner' ? `${session} 号窗口：${b}（这句话每轮都追加）` : '', { at: new Date(clock).toISOString() })
   store.appendChain(b === 'owner' ? 'self' : 'owner', b, { at: new Date(clock).toISOString() })
   // 中间攒了两件同主题的小事，留给梦游整理
-  if (session === 5) store.put({ id: 'm-rice-1', kind: 'experience', source: 'owner', tags: ['白米饭'], title: '主人留了一锅饭', body: '主人早上出门前说冰箱里给我留了一锅白米饭，中午自己热一热就能吃；还嘱咐别光吃饭，说光吃饭没有味道，要配点菜才好；又说锅盖别盖太严，闷久了饭会发酸；吃完记得把碗洗了放回原处，别堆在水池里；要是懒得炒菜，就舀一勺酱拌一拌，也比空着肚子强；他还说饭要趁热吃，凉了就不好吃了，隔夜的饭最好炒一炒再吃。', last_hit: clock, created: new Date(clock).toISOString() })
-  if (session === 12) store.put({ id: 'm-rice-2', kind: 'experience', source: 'owner', tags: ['白米饭'], title: '主人又买了米', body: '主人傍晚回来说米快没了，下班路上顺手又买了一袋新米，放在厨房柜子最下层；说这样本鲸半夜饿了随时都有热饭吃，不用一直等着他回来；还说新米比旧米香，煮的时候水可以少放一点，别煮太软；米袋开口要用夹子夹好，免得受潮生虫。', last_hit: clock, created: new Date(clock).toISOString() })
+  if (session === 5) store.put({ id: 'm-rice-1', kind: 'experience', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['白米饭'], title: '主人留了一锅饭', body: '主人早上出门前说冰箱里给我留了一锅白米饭，中午自己热一热就能吃；还嘱咐别光吃饭，说光吃饭没有味道，要配点菜才好；又说锅盖别盖太严，闷久了饭会发酸；吃完记得把碗洗了放回原处，别堆在水池里；要是懒得炒菜，就舀一勺酱拌一拌，也比空着肚子强；他还说饭要趁热吃，凉了就不好吃了，隔夜的饭最好炒一炒再吃。', last_hit: clock, created: new Date(clock).toISOString() })
+  if (session === 12) store.put({ id: 'm-rice-2', kind: 'experience', source: 'owner', verify_ref: 'manual:演示数据，假设主人说过', tags: ['白米饭'], title: '主人又买了米', body: '主人傍晚回来说米快没了，下班路上顺手又买了一袋新米，放在厨房柜子最下层；说这样本鲸半夜饿了随时都有热饭吃，不用一直等着他回来；还说新米比旧米香，煮的时候水可以少放一点，别煮太软；米袋开口要用夹子夹好，免得受潮生虫。', last_hit: clock, created: new Date(clock).toISOString() })
 
   // 第 10、20、30 次他随口问一句旧事
   if (session % 10 === 0) {

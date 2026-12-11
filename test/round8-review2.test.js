@@ -27,7 +27,7 @@ test('多说法召回：候选总数按并集算，不只看头名那一句（P2
   const { dir, call } = await bootPlugin()
   const store = new HippocampusStore(dir)
   store.ensure()
-  store.put({ id: 'coffee1', title: '咖啡', body: '主人爱喝拿铁，每天早上都要一杯。', tags: ['global:测试'], source: 'owner' })
+  store.put({ id: 'coffee1', title: '咖啡', body: '主人爱喝拿铁，每天早上都要一杯。', tags: ['global:测试'], source: 'owner', verify_ref: 'manual:测试夹具' })
   for (let i = 0; i < 6; i += 1) {
     store.put({
       id: 'run' + i,

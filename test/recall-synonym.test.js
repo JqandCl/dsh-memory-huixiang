@@ -37,7 +37,7 @@ test('删东西的线索能摸到「先挪 trash」那张卡', () => {
   store.put({
     id: 'm-trash-test',
     kind: 'knowledge',
-    source: 'owner',
+    source: 'owner', verify_ref: 'manual:测试夹具',
     tags: ['删除', '规矩'],
     title: '删除先挪进 trash，不直接 rm',
     body: '要删的东西先 mv 到 trash/<日期>/，确认没用再清。',
@@ -45,7 +45,7 @@ test('删东西的线索能摸到「先挪 trash」那张卡', () => {
   store.put({
     id: 'm-noise-test',
     kind: 'knowledge',
-    source: 'owner',
+    source: 'owner', verify_ref: 'manual:测试夹具',
     tags: ['名字'],
     title: '主人本名阿岚',
     body: '主人在 B站私信里说：本名阿岚。\n钩子：叫主人、需要称呼时想起这张。',

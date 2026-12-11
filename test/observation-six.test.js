@@ -31,8 +31,8 @@ const 试 = async (fn) => { try { return await fn() } catch (e) { return { ok: f
 
 test('观察2 去重命中时给知识卡传 due_at：拒写，不许偷偷落成期限', async () => {
   const { tools, store } = await setup()
-  const 首 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '仓库搬到城西了。' })
-  const r = await 试(() => tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '仓库搬到城西了。', due_at: '2026-12-25T00:00:00.000Z' }))
+  const 首 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '仓库搬到城西了。' })
+  const r = await 试(() => tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '仓库搬到城西了。', due_at: '2026-12-25T00:00:00.000Z' }))
   assert.equal(r.ok, false, '知识卡没有期限这回事，传了要拒')
   assert.match(String(r.error), /约定卡|commitment/)
   assert.equal(store.get(首.id).due_at, undefined, '旧知识卡不该被写上 due_at')
@@ -40,7 +40,7 @@ test('观察2 去重命中时给知识卡传 due_at：拒写，不许偷偷落�
 
 test('观察2 新建知识卡传 due_at：一样拒写', async () => {
   const { tools, store } = await setup()
-  const r = await 试(() => tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '海边那家面馆换老板了。', due_at: '2026-12-25T00:00:00.000Z' }))
+  const r = await 试(() => tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '海边那家面馆换老板了。', due_at: '2026-12-25T00:00:00.000Z' }))
   assert.equal(r.ok, false)
   assert.equal(store.all().length, 0, '拒了就一张都不该落盘')
 })
@@ -66,12 +66,12 @@ test('观察5 旧链满 10 条还加了新链：写进去，但要把截断说�
   const { tools, store } = await setup()
   const 旧 = []
   for (let i = 0; i < 10; i += 1) {
-    const c = store.put({ id: 'm-oldchain' + i, kind: 'knowledge', source: 'owner', title: '旧链' + i, body: '旧链第 ' + i + ' 张。', tags: ['ws:链'] })
+    const c = store.put({ id: 'm-oldchain' + i, kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', title: '旧链' + i, body: '旧链第 ' + i + ' 张。', tags: ['ws:链'] })
     旧.push(c.id)
   }
-  const 目标 = store.put({ id: 'm-chainhost', kind: 'knowledge', source: 'owner', title: '办公室', body: '办公室在二号楼。', tags: ['ws:链'], links: 旧 })
-  const 新 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '第三食堂在楼下。' })
-  const r = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '办公室在二号楼。', tags: ['ws:链'], links: [新.id] })
+  const 目标 = store.put({ id: 'm-chainhost', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', title: '办公室', body: '办公室在二号楼。', tags: ['ws:链'], links: 旧 })
+  const 新 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '第三食堂在楼下。' })
+  const r = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '办公室在二号楼。', tags: ['ws:链'], links: [新.id] })
   assert.equal(r.ok, true)
   assert.ok(store.get(目标.id).links.includes(新.id), '新链要留住（新链在前）')
   assert.match(String(r.note), /10 条|上限|截断/, '丢了哪几条要说出来，别静默 slice')
@@ -79,8 +79,8 @@ test('观察5 旧链满 10 条还加了新链：写进去，但要把截断说�
 
 test('观察6 去重命中时传了个新的 created：note 要说清没生效', async () => {
   const { tools, store } = await setup()
-  const 首 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '双十一买了台吸尘器。' })
-  const r = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', body: '双十一买了台吸尘器。', created: '2026-10-01T00:00:00.000Z' })
+  const 首 = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '双十一买了台吸尘器。' })
+  const r = await tools.get('hc_remember').execute({ kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '双十一买了台吸尘器。', created: '2026-10-01T00:00:00.000Z' })
   assert.equal(r.ok, true)
   assert.equal(r.dedupe, true)
   assert.notEqual(store.get(首.id).created, '2026-10-01T00:00:00.000Z', '成卡时间不漂')

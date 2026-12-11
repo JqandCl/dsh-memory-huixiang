@@ -41,7 +41,9 @@ test('字段表①：FIELDS 里每个字段都真的接通（写进卡 → 读�
   const shapeless = FIELDS.filter((f) => typeof f.from !== 'function' || typeof f.to !== 'function').map((f) => f.key)
   assert.deepEqual(shapeless, [], '这些字段缺 from 或 to：' + shapeless.join(', '))
   const card = {
-    id: 'zz-all-1', kind: 'knowledge', source: 'owner', source_type: '亲口', basis: 'joint_agreement',
+    id: 'zz-all-1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', source_type: '亲口', basis: 'joint_agreement',
+    // 出入窗口（2026-12-12，A1 丙）：可选字段，但「表里每个字段都接通」这条要求夹具也得给值。
+    src_ws: 'a18545c5-347b-414b-82c4-3ae84fee9036', src_uid: '261668622',
     tags: ['甲', '乙'], weight: 2.5,
     last_hit: Date.parse('2026-12-01T00:00:00.000Z'),
     valid_until: '2027-01-01', due_at: '2027-06-01T00:00:00.000Z',

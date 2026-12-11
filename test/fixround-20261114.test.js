@@ -34,7 +34,7 @@ const day = (n) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-
 
 test('续写已接替的卡：清死因、解反向链、返回里说明', async () => {
   const { store, call } = await boot()
-  const a = await call('hc_remember', { title: '旧卡', body: '旧的说法', source: 'owner', condition: '探针' })
+  const a = await call('hc_remember', { title: '旧卡', body: '旧的说法', source: 'owner', verify_ref: 'manual:测试夹具', condition: '探针' })
   const b = await call('hc_remember', { title: '新卡', body: '新的说法', source: 'self', supersedes: a.id })
   assert.equal(store.get(a.id).superseded_by, b.id)
   const re = await call('hc_remember', { id: a.id, body: '旧卡改过一遍' })
@@ -47,7 +47,7 @@ test('续写已接替的卡：清死因、解反向链、返回里说明', async
 
 test('续写不传 source / kind / tags 时继承旧卡（不许把 owner 降成 self）', async () => {
   const { store, call } = await boot()
-  const c = await call('hc_remember', { title: '主人说的', body: '主人说这条算数', source: 'owner', kind: 'knowledge', tags: ['global:x'], condition: '主人改口前' })
+  const c = await call('hc_remember', { title: '主人说的', body: '主人说这条算数', source: 'owner', verify_ref: 'manual:测试夹具', kind: 'knowledge', tags: ['global:x'], condition: '主人改口前' })
   await call('hc_remember', { id: c.id, body: '补一句细节' })
   const after = store.get(c.id)
   assert.equal(after.source, 'owner')
@@ -58,7 +58,7 @@ test('续写不传 source / kind / tags 时继承旧卡（不许把 owner 降成
 
 test('缺边界时补边界：owner 补条件、self 给 30 天', async () => {
   const { store, call } = await boot()
-  const o = await call('hc_remember', { title: '主人亲口', body: '某件事', source: 'owner' })
+  const o = await call('hc_remember', { title: '主人亲口', body: '某件事', source: 'owner', verify_ref: 'manual:测试夹具' })
   assert.equal(store.get(o.id).condition, '主人改口或情况变化前一直算数')
   const s = await call('hc_remember', { title: '本鲸推的', body: '某个推测', source: 'self' })
   assert.equal(store.get(s.id).valid_until, day(30))

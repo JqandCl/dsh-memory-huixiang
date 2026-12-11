@@ -147,7 +147,7 @@ test('写卡门槛：标题只剩一个实词时不算多次（宁降级）', as
 
 test('写卡门槛：主人亲口、续写旧卡、显式有效期都不过闸', async () => {
   const { store, call } = await boot()
-  const o = await call('hc_remember', { title: '主人说的', body: '主人说的规矩', source: 'owner', condition: '改口前' })
+  const o = await call('hc_remember', { title: '主人说的', body: '主人说的规矩', source: 'owner', verify_ref: 'manual:测试夹具', condition: '改口前' })
   assert.equal(store.get(o.id).valid_until, '')
   const old = store.put({ id: 'm-old', kind: 'knowledge', source: 'self', tags: ['t'], title: '旧规律', body: '旧正文', condition: '换场景再说时', weight: 2, last_hit: now })
   const re = await call('hc_remember', { id: old.id, body: '旧正文补一句' })

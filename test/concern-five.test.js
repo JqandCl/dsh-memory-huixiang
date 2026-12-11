@@ -34,13 +34,13 @@ const 记 = (tools, args) => 试(() => tools.get('hc_remember').execute(args))
 // 混元 C2：幂等键把 links 排序进键、落盘却保序 ⇒ 同一组链换顺序重发被当重试，成功但不生效。
 test('C2 同一组 links 换个顺序重发：不许判成重试', async () => {
   const { tools, store } = await setup()
-  const a = await 记(tools, { kind: 'knowledge', source: 'owner', body: '楼下那家面馆周日不开门，周一到周六开到晚上九点。', title: '面馆营业时间' })
-  const b = await 记(tools, { kind: 'knowledge', source: 'owner', body: '巷口修车铺周日下午也开，师傅姓周。', title: '修车铺' })
+  const a = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '楼下那家面馆周日不开门，周一到周六开到晚上九点。', title: '面馆营业时间' })
+  const b = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '巷口修车铺周日下午也开，师傅姓周。', title: '修车铺' })
   assert.equal(a.ok, true, a.error)
   assert.equal(b.ok, true, b.error)
-  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '这两件事一起记：面馆和修车铺的作息。', links: [a.id, b.id] })
+  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '这两件事一起记：面馆和修车铺的作息。', links: [a.id, b.id] })
   assert.equal(一.ok, true, 一.error)
-  const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '这两件事一起记：面馆和修车铺的作息。', links: [b.id, a.id] })
+  const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '这两件事一起记：面馆和修车铺的作息。', links: [b.id, a.id] })
   assert.equal(二.ok, true, 二.error)
   assert.ok(!/重试/.test(String(二.note || '')), '换顺序是一次真写入，不是重试：' + 二.note)
   const 卡 = store.get(一.id)
@@ -66,7 +66,7 @@ test('C7 未来 created 的卡不进归纳窗口', () => {
 // 第三家 #5：kind 传非法值静默回退，而 status / basis / owed_by 都当场拒。新建与去重两条路径都要拒。
 test('kind 传非法值：新建路径当场拒', async () => {
   const { tools, store } = await setup()
-  const r = await 记(tools, { kind: 'nonsense', source: 'owner', body: '随便记一句用来试 kind。' })
+  const r = await 记(tools, { kind: 'nonsense', source: 'owner', verify_ref: 'manual:测试夹具', body: '随便记一句用来试 kind。' })
   assert.equal(r.ok, false)
   assert.match(String(r.error), /knowledge/)
   assert.equal(store.all().length, 0)
@@ -74,9 +74,9 @@ test('kind 传非法值：新建路径当场拒', async () => {
 
 test('kind 传非法值：去重命中路径也当场拒', async () => {
   const { tools, store } = await setup()
-  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '去重路径试 kind 的一句话。' })
+  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '去重路径试 kind 的一句话。' })
   assert.equal(一.ok, true)
-  const 二 = await 记(tools, { kind: 'nonsense', source: 'owner', body: '去重路径试 kind 的一句话。' })
+  const 二 = await 记(tools, { kind: 'nonsense', source: 'owner', verify_ref: 'manual:测试夹具', body: '去重路径试 kind 的一句话。' })
   assert.equal(二.ok, false)
   assert.match(String(r2err(二)), /knowledge/)
   assert.equal(store.get(一.id).kind, 'knowledge')

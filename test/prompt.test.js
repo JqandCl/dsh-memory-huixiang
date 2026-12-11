@@ -16,7 +16,7 @@ const fresh = () => {
 test('快照带底色、热记忆、因果链末尾', () => {
   const store = fresh()
   store.setPersona({ base: '小助手，只叫用户老板。', state: '正在写插件' })
-  store.put({ id: 'm1', kind: 'knowledge', source: 'owner', title: '主人六月生日', body: '主人六月生日。' })
+  store.put({ id: 'm1', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', title: '主人六月生日', body: '主人六月生日。' })
   store.appendChain('owner', '鱼你现在是不是还不能跨对话框知道我们都说了什么？')
   store.appendChain('self', '看不见，只有文件能带走。')
   const text = renderSnapshot({ store, hot: hotForInjection(store), chainLines: 12 })

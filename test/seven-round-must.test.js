@@ -33,9 +33,9 @@ const 记 = (tools, args) => 试(() => tools.get('hc_remember').execute(args))
 // M1（DS）：幂等键里「没传」和「传空串」原来是同一个键，想清空的写入被当重试吞掉。
 test('M1 幂等键三态：不传与传空串不是同一次写入', async () => {
   const { tools } = await setup()
-  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '楼下那家面馆周日不开门。' })
+  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '楼下那家面馆周日不开门。' })
   assert.equal(一.ok, true)
-  const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '楼下那家面馆周日不开门。', status_note: '' })
+  const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '楼下那家面馆周日不开门。', status_note: '' })
   assert.equal(二.ok, true)
   // 幂等键里「没传」与「传空串」同键时，这次会被判成「10 分钟前那次的重试」直接返回，清空根本没落盘。
   assert.ok(!/重试/.test(String(二.note || '')), '不许当重试吞掉：' + 二.note)
@@ -54,8 +54,8 @@ test('M6 去重命中时 basis 与 source 矛盾：拒写', async () => {
 // M1 的另一半：去重分支的 created 坏值提示原来是 clean() 判的，数字被抹成空串 ⇒ 零提示。
 test('M2 去重命中时 created 坏值：拒写并说清要 ISO', async () => {
   const { tools } = await setup()
-  await 记(tools, { kind: 'knowledge', source: 'owner', body: '书房那盏灯换成暖光了。' })
-  const r = await 记(tools, { kind: 'knowledge', source: 'owner', body: '书房那盏灯换成暖光了。', created: 1700000000000 })
+  await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '书房那盏灯换成暖光了。' })
+  const r = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '书房那盏灯换成暖光了。', created: 1700000000000 })
   assert.equal(r.ok, false)
   assert.match(String(r.error), /ISO/)
 })
@@ -86,9 +86,9 @@ test('M3 只改 due_at 也要留一份旧版', async () => {
 // M4（千问 M3）：同日同 id 删→重建→再删，回收副本原来会被同名覆盖。
 test('M4 同日两次删同一 id：两份回收副本都在', async () => {
   const { store, dataDir } = await setup()
-  const c = store.put({ id: 'm-dup-trash', kind: 'knowledge', source: 'owner', body: '第一版。' })
+  const c = store.put({ id: 'm-dup-trash', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '第一版。' })
   assert.equal(store.remove(c.id), true)
-  store.put({ id: 'm-dup-trash', kind: 'knowledge', source: 'owner', body: '第二版。' })
+  store.put({ id: 'm-dup-trash', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '第二版。' })
   assert.equal(store.remove('m-dup-trash'), true)
   // 2026-12-08：原来用 toISOString 截 UTC 日期，跟 remove 的 localDay 不是一套口径——
   // 北京时间 00:00–08:00 跑测试会跨日，回收目录在「今天」、断言去「昨天」找 ⇒ 假红（本文件自己就违反过 :17 那条）。
@@ -102,10 +102,10 @@ test('M4 同日两次删同一 id：两份回收副本都在', async () => {
 // Kimi：幂等键 10 分钟内命中一张已被接替的死卡，返回 ok:true + 死卡 id，等于告诉调用方「写成功了」。
 test('幂等命中时原卡已死：不许再把死卡 id 递回去', async () => {
   const { tools, store } = await setup()
-  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '主人换了新的保温杯。' })
+  const 一 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '主人换了新的保温杯。' })
   assert.equal(一.ok, true)
   store.put({ ...store.get(一.id), superseded_by: 'm-someone-else' })
-  const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', body: '主人换了新的保温杯。' })
+  const 二 = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '主人换了新的保温杯。' })
   assert.equal(二.ok, true)
   assert.notEqual(二.id, 一.id, '旧卡已经死了，这次该重新写一张活卡')
   assert.ok(!store.get(二.id).superseded_by, '新写这张不许带接替标记')
@@ -153,8 +153,8 @@ test('M5b 大文件（超过 256KB）删掉前几句：行数按尾号减头号�
 // 复核观察 e：created 也还在 值指纹 上时，'' 与 undefined 同键 ⇒ 命中判定跑在校验之前，坏值被静默放过。
 test('created 传空串：按坏值拒，不许走幂等命中静默放过', async () => {
   const { tools } = await setup()
-  await 记(tools, { kind: 'knowledge', source: 'owner', body: '阳台那盆薄荷又活了。' })
-  const r = await 记(tools, { kind: 'knowledge', source: 'owner', body: '阳台那盆薄荷又活了。', created: '' })
+  await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '阳台那盆薄荷又活了。' })
+  const r = await 记(tools, { kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', body: '阳台那盆薄荷又活了。', created: '' })
   assert.equal(r.ok, false, '空串不是合法 created，该拒')
   assert.match(String(r.error), /ISO/)
 })

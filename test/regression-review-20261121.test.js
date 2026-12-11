@@ -55,7 +55,7 @@ test('B2 梦游不得把已被接替的旧卡归进活 insight（dream.js L104 �
   const long = '主人说周四去体检，早上空腹，记得带身份证，医院在城西那家，打车大概二十分钟，费用预计三百元左右，报告三天后出，前一天晚上十点以后不要吃东西，水也尽量少喝，穿宽松的衣服方便检查，抽血的窗口在二楼东侧，B超要憋尿，心电图在三楼，全部做完大约需要一个上午，结束后可以吃早饭。'
   for (const [id, extra] of [['old1', ''], ['old2', '另外要提前预约。']]) {
     store.put({
-      id, kind: 'experience', source: 'owner', tags: ['体检'], title: `体检${id}`,
+      id, kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['体检'], title: `体检${id}`,
       body: long + extra, weight: 1, last_hit: now, last_write: now,
       superseded_by: 'new1', valid_until: '2026-11-20',
     })
@@ -71,7 +71,7 @@ test('B3 ids召回：valid_until=今天的卡本地中午不得判过期（index
   const { dir, call } = await bootPlugin()
   const store = new HippocampusStore(dir)
   store.put({
-    id: 't3', kind: 'knowledge', source: 'owner', tags: ['值班'], title: '今天值班',
+    id: 't3', kind: 'knowledge', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['值班'], title: '今天值班',
     body: '今天轮到主人值班。', weight: 1, last_hit: Date.now(), last_write: Date.now(),
     valid_until: '2026-11-21',
   })
@@ -121,7 +121,7 @@ test('B7 工具层应接受归纳卡的中文id续写（index.js L216 与 store.
 
 test('B8 config.heat非法值应回退默认：halfLifeDays=0不得让新卡秒冷（index.js L115）', async () => {
   const { call } = await bootPlugin({ heat: { halfLifeDays: 0 } })
-  const w = await call('hc_remember', { body: '主人没有养猫。', title: '养宠情况', source: 'owner' })
+  const w = await call('hc_remember', { body: '主人没有养猫。', title: '养宠情况', source: 'owner', verify_ref: 'manual:测试夹具' })
   assert.equal(w.ok, true)
   const st = await call('hc_status', {})
   assert.equal(st.tiers.cold, 0,
@@ -130,7 +130,7 @@ test('B8 config.heat非法值应回退默认：halfLifeDays=0不得让新卡秒�
 
 test('B9 hc_recall limit传非数字不得把命中吞成空（index.js L594）', async () => {
   const { call } = await bootPlugin()
-  await call('hc_remember', { body: '猫咪喜欢晒太阳，每天午后在窗台睡觉。', title: '猫', source: 'owner' })
+  await call('hc_remember', { body: '猫咪喜欢晒太阳，每天午后在窗台睡觉。', title: '猫', source: 'owner', verify_ref: 'manual:测试夹具' })
   const r = await call('hc_recall', { cue: '猫', limit: 'abc' })
   assert.equal(r.status, 'matched',
     `limit="abc" → Math.trunc 得 NaN → slice(0,NaN)=[] → 有命中却报 not_found。期望：与 hc_evidence 同款 Number()||3`)
@@ -138,7 +138,7 @@ test('B9 hc_recall limit传非数字不得把命中吞成空（index.js L594）'
 
 test('B10 多说法召回：出口实体闸应核实际命中那句（index.js L650）', async () => {
   const { call } = await bootPlugin()
-  await call('hc_remember', { body: '猫咪喜欢晒太阳，每天午后在窗台睡觉。', title: '猫', source: 'owner' })
+  await call('hc_remember', { body: '猫咪喜欢晒太阳，每天午后在窗台睡觉。', title: '猫', source: 'owner', verify_ref: 'manual:测试夹具' })
   const r = await call('hc_recall', { cues: ['我的车牌号是多少', '猫'] })
   assert.equal(r.status, 'matched',
     `头名卡由「猫」捞到，闸却拿 cues[0]「车牌号」去核 → 误弃权（reason=${r.reason}）。期望：用 picked[0].cue`)

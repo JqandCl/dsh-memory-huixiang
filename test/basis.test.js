@@ -73,9 +73,9 @@ test('批三④ 老卡里写了不认识的 basis，读回来当没有（丢弃�
 test('批三⑤ 不填 basis 时按 source 推导——只在消费端，不写进卡', async () => {
   const { effectiveBasis } = await import('../lib/store.js')
   assert.equal(typeof effectiveBasis, 'function', 'lib/store.js 应导出 effectiveBasis：推导只能在消费端做，写进 parseCard 等于给 367 张旧卡凭空编出处')
-  assert.equal(effectiveBasis({ source: 'owner' }), 'user_statement', 'owner 且没写 basis → 他说的')
+  assert.equal(effectiveBasis({ source: 'owner', verify_ref: 'manual:测试夹具' }), 'user_statement', 'owner 且没写 basis → 他说的')
   assert.equal(effectiveBasis({ source: 'self' }), 'assistant_narration', 'self 且没写 basis → 我说的')
-  assert.equal(effectiveBasis({ source: 'owner', basis: 'joint_agreement' }), 'joint_agreement', '写了 basis 时以写的为准')
+  assert.equal(effectiveBasis({ source: 'owner', verify_ref: 'manual:测试夹具', basis: 'joint_agreement' }), 'joint_agreement', '写了 basis 时以写的为准')
   assert.equal(effectiveBasis({ source: 'self', basis: '像是猜的' }), 'assistant_narration', '坏值退回推导，不许当成一档')
 })
 
@@ -137,7 +137,7 @@ test('批三⑨ hc_remember 收得到 basis：传了就落盘，坏值当场拒'
   }
   await apply(ctx, { dataDir })
   const t = tools.get('hc_remember')
-  const ok = await t.execute({ body: '说好下周一起把阳台收拾了。', source: 'owner', basis: 'joint_agreement', title: '说好一起收拾阳台' })
+  const ok = await t.execute({ body: '说好下周一起把阳台收拾了。', source: 'owner', verify_ref: 'manual:测试夹具', basis: 'joint_agreement', title: '说好一起收拾阳台' })
   assert.equal(ok.ok, true, '写卡应成功；实际 ' + JSON.stringify(ok))
   const raw = readFileSync(join(dataDir, 'notes', ok.id + '.md'), 'utf8')
   assert.ok(raw.includes('basis: joint_agreement'), 'hc_remember 传的 basis 应落进卡里；实际：' + raw)
@@ -161,17 +161,17 @@ test('批三⑩ source 与 basis 互相打架时当场拒（关三复核提的�
   const 一 = await t.execute({ body: '我猜他大概喜欢这个。', source: 'self', basis: 'user_statement', title: '矛盾一' })
   assert.equal(一.ok, false, 'source=self 配 user_statement 必须拒；实际 ' + JSON.stringify(一))
   assert.match(String(一.error), /矛盾/, '拒写理由要说清是矛盾；实际：' + 一.error)
-  const 二 = await t.execute({ body: '他说过这件事。', source: 'owner', basis: 'assistant_narration', title: '矛盾二' })
+  const 二 = await t.execute({ body: '他说过这件事。', source: 'owner', verify_ref: 'manual:测试夹具', basis: 'assistant_narration', title: '矛盾二' })
   assert.equal(二.ok, false, 'source=owner 配 assistant_narration 必须拒；实际 ' + JSON.stringify(二))
-  const 三 = await t.execute({ body: '一起说好周末出门走一圈。', source: 'owner', basis: 'joint_agreement', title: '共定不矛盾' })
+  const 三 = await t.execute({ body: '一起说好周末出门走一圈。', source: 'owner', verify_ref: 'manual:测试夹具', basis: 'joint_agreement', title: '共定不矛盾' })
   assert.equal(三.ok, true, 'joint_agreement 两边都说得通，不该拦；实际 ' + JSON.stringify(三))
 })
 
 test('批三⑪ 与 source 推导同一个档的不重复标（行首已经说过了）', () => {
-  const 默认档 = renderSnapshot(snapArgs([mkBrief('b1', { source: 'owner', basis: 'user_statement' })]))
+  const 默认档 = renderSnapshot(snapArgs([mkBrief('b1', { source: 'owner', verify_ref: 'manual:测试夹具', basis: 'user_statement' })]))
   assert.ok(!默认档.includes('〔他说〕'), 'source=owner + user_statement 是默认档，行首已标「主人亲口」，行尾不该再来一个〔他说〕；实际：' + 默认档)
-  const 共定 = renderSnapshot(snapArgs([mkBrief('b2', { source: 'owner', basis: 'joint_agreement' })]))
+  const 共定 = renderSnapshot(snapArgs([mkBrief('b2', { source: 'owner', verify_ref: 'manual:测试夹具', basis: 'joint_agreement' })]))
   assert.ok(共定.includes('〔共定〕'), 'joint_agreement 带新信息（不是他一个人定的），该标；实际：' + 共定)
-  const 代说 = renderSnapshot(snapArgs([mkBrief('b3', { source: 'owner', basis: 'delegated_narration' })]))
+  const 代说 = renderSnapshot(snapArgs([mkBrief('b3', { source: 'owner', verify_ref: 'manual:测试夹具', basis: 'delegated_narration' })]))
   assert.ok(代说.includes('〔代说〕'), 'delegated_narration 该标；实际：' + 代说)
 })

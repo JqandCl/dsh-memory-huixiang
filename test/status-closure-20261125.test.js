@@ -39,8 +39,8 @@ test('已闭合的卡不进热注入与便签，但仍留在目录里', () => {
   const { dir, store } = fresh()
   try {
     const now = Date.now()
-    store.put({ id: 'open1', kind: 'experience', source: 'owner', tags: ['t'], title: '还在办的事', body: '要接着做', pinned: true, weight: 4, last_hit: now })
-    store.put({ id: 'closed1', kind: 'experience', source: 'owner', tags: ['t'], title: '已经办完的事', body: '做完了', pinned: true, status: 'done', status_at: '2026-11-25', weight: 4, last_hit: now })
+    store.put({ id: 'open1', kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['t'], title: '还在办的事', body: '要接着做', pinned: true, weight: 4, last_hit: now })
+    store.put({ id: 'closed1', kind: 'experience', source: 'owner', verify_ref: 'manual:测试夹具', tags: ['t'], title: '已经办完的事', body: '做完了', pinned: true, status: 'done', status_at: '2026-11-25', weight: 4, last_hit: now })
     const hot = hotForInjection(store, { now, limit: 3 })
     assert.deepEqual(hot.map((c) => c.id), ['open1'])
     const { briefs, catalog } = injectionBriefs(store, { now, limit: 20, excludeIds: [] })
