@@ -1,5 +1,16 @@
 # 更新公告
 
+## 0.4.1 — 2026-12-20
+
+把星图从“工作区配套脚本”收进回响包里，补上 0.4.0 公告里提到、但 npm 包没有带上的东西。
+
+- **星图随包提供**：`scripts/hc-starmap.mjs` + `scripts/hc-starmap.html.tpl` 现在随仓库和 npm 包发布；只读扫描 `$DSH_HOME/huixiang/notes`，生成离线 `starmap.html` 与 `data.json`。边仍然只取现有 `links` / `sourceIds` / `supersedes` / `conflict` 真字段，无边卡当星尘；不改召回、注入、评分或库。
+- **中心名字可配置**：默认「回响」，不再固定写任何人的名字；`--soul-name` 或 `$DSH_HOME/starmap.json` 可配置，`data.json` 带 `soulName`。
+- **默认输出更通用**：有 `/sdcard/Download/DSH-Go` 的 Android 环境仍写 `/sdcard/Download/DSH-Go/starmap`，其他环境默认 `$DSH_HOME/huixiang/starmap`；`--out-dir` / `HC_STARMAP_OUT_DIR` 可覆盖。
+- 新增 5 条星图测试（`test/hc-starmap.test.js`），覆盖 `$` 替换转义、数值 `last_hit`、本地日界、U+2028/U+2029、`superseded_by` 边方向、布尔写法与名字默认/配置/覆盖。测试 605 条全过（UTC 与 Asia/Shanghai）；0.4.0 的召回/注入行为不变。
+
+> 升级提醒：`npm i dsh-memory-huixiang@0.4.1`；老库不用迁移、老卡不改。星图脚本在包的 `scripts/` 下，跨卡评测脚本与真卡题库仍在工作区、不进 npm 包。
+
 ## 0.4.0 — 2026-12-19
 
 跨卡问题先拆开找：这次把「两三张卡才能拼出的答案」当成一等公民。
