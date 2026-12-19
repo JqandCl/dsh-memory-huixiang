@@ -1,7 +1,7 @@
 {
   "name": "dsh-memory-huixiang",
   "version": "0.4.0",
-  "description": "回响 HuiXiang：给 AI 一个记得住人的本地记忆库。纯文本外文库 + 记忆重量 + 因果链 + 触发词召回，零依赖、不上云。",
+  "description": "回响 HuiXiang：给 AI 一个记得住人的本地记忆库。纯文本外文库 + 记忆重量 + 因果链 + 触发词召回；跨卡补同实体、成对看冲突、顺链查原话，零依赖、不上云。",
   "license": "MIT",
   "repository": {
     "type": "git",
