@@ -2,7 +2,7 @@
 
 > 你的 AI 是不是每次开新对话就忘了你是谁？回响给它一块记得住你的记忆——存在你自己电脑里，不经过任何云端。
 
-0.3.4 · MIT · 零依赖 · 一条命令装上
+0.4.0 · MIT · 零依赖 · 一条命令装上
 
 ## 它解决什么
 
@@ -150,6 +150,15 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 | `hc_dream` | 把最近同主题的几件事归成一条 insight | — | `dryRun` `lookbackDays` |
 | `hc_archive` | 把用不上的卡收进归档（默认只演练） | `id` | `reason` `superseded_by` `confirm` |
 
+## 0.4.0 新增了什么
+
+- **跨卡问题先拆开找**：同实体扩召最多补 2 张，不顶掉 top1、钉住卡、未结约定和已闭合卡；命中冲突对时两张一起带出；注入行尾标「同一实体：…」或「冲突卡：id｜原文：quote」。
+- **一跳顺链证据**：`hc_recall` 的顺链带原话或正文前 60 字；注入在预算内给热卡加「↳ 顺链：…」（每热卡最多 2 条、整轮最多 4 条、总长 ≤480 字），跳过死卡和闭合卡。
+- **缺词提示**：`hc_recall` 的 top1 可选返回「缺词」（最多 5 个），不改评分、门限和注入。
+- **跨卡评测**：配套工作区脚本 `scripts/hc-eval-expectall.mjs` 与 12 道真卡题（脚本与题库都在工作区，不进 npm 包）；全中率 12/12，老三项 Recall@3 0.912 / MRR 0.828 / 弃权 0.9。
+- **配套星图**：工作区脚本 `scripts/hc-starmap.mjs` + `hc-starmap.html.tpl`（不进 npm 包）可只读生成星图。
+- **稳定性**：修了外部复核发现的 store 锁/截断/布尔字段、多目标接替链、星图转义与时区等问题。
+
 ## 0.3.4 新增了什么
 
 - **说「主人亲口说的」要拿凭据**：新写 `source: owner` 的卡（以及从 `self` 升上来的）必须带 `verify_ref`；`quote:原话` 会拿去原话流水里逐字核，核不到就拒。老卡整卡回写、召回、`touch` 一律放行，不用迁移。缺证据不会被悄悄降级成 `self`——那等于把「他说的」偷换成「我推的」。
@@ -205,7 +214,7 @@ dsh plugin --profile web add link:~/.dsh/plugin-src/dsh-memory-huixiang
 以下命令**只在源码树里跑**——npm 包不带 `test/`、`demo/`、`eval/`（包只含 `index.js`、`lib/`、`cordis.patch.yml`、`README.md`、`NOTICE`、`LICENSE`）。
 
 ```bash
-node --test                    # 573 个测试（571 过；2 条是改前就红的旧账，见 CHANGELOG）
+node --test                    # 600 个测试（全过；test/pending/conflict-pair.test.js 另有 4 条，默认 glob 不含）
 node demo/simulate.mjs         # 10 项演示，用临时库，不碰真库
 node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 ```
@@ -223,7 +232,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 - 召回是词面驱动的：换个说法（「家在何方」对「住哪」）可能翻不到。
 - 单机单进程假设：多进程靠 `O_EXCL` 文件锁，不是分布式锁。
 - `stream.jsonl` 会存每一轮原话（单条截断 4000 字）。这是特性也是风险，见「隐私」。
-- 573 个测试覆盖的是核心路径，不是全覆盖。
+- 600 个测试覆盖的是核心路径，不是全覆盖。
 
 ## 隐私
 
@@ -236,7 +245,7 @@ node eval/run.mjs --golden <你的题库.jsonl> --dir <你的库目录>
 
 - 显示名：**回响**（HuiXiang）；npm 包名：`dsh-memory-huixiang`。
 - 插件 id 仍是 `cyber-hippocampus`：用户配置里写的是 id，改它会让已有配置全部失效，所以只改显示名与包名。
-- 0.3 预览版，配置与工具参数还可能变（当前 0.3.4）。
+- 0.4 预览版，配置与工具参数还可能变（当前 0.4.0）。
 
 ## License
 

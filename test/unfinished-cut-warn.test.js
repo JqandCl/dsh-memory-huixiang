@@ -29,7 +29,7 @@ test('① 被约定栏挤掉、但进了热卡的卡，不该报「没进注入�
   for (const [i, d] of ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'].entries()) {
     s.put({ id: 'w' + i, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '我答应的事' + i, body: 体, created: d + 'T00:00:00.000Z' })
   }
-  const now = Date.now()
+  const now = Date.parse('2026-09-05T00:00:00.000Z')
   const cards = s.all()
   const { unfinished, hot } = 装配(s, cards, now)
   const stats = {}
@@ -48,7 +48,7 @@ test('② 被挤掉又没进热卡的，照报', () => {
   for (const [i, d] of ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'].entries()) {
     s.put({ id: 'v' + i, kind: 'commitment', verify_ref: 'manual:测试夹具', owed_by: 'self', title: '约定' + i, body: 体, created: d + 'T00:00:00.000Z' })
   }
-  const now = Date.now()
+  const now = Date.parse('2026-09-05T00:00:00.000Z')
   const cards = s.all()
   const unfinished = cards.filter((c) => c.kind === 'commitment' && !c.status)
   // 热卡一张都不给（模拟 hot 为空 / 被截断）：此时说出来才是真的

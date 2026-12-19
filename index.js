@@ -12,7 +12,7 @@
  */
 import { HippocampusStore, DEFAULT_DATA_DIR, isSafeId, foldHandoverLine, BASIS, BASIS_CONFLICT, OWED_BY, KINDS, DUE_KINDS, checkCommitment, checkOwnerEvidence, 归一期限, DUE_AT_ERR } from './lib/store.js'
 import { pickUnfinished, pickOverdueForHot } from './lib/prompt.js'
-import { hotForInjection, reserveHotSeat, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, CARD_STATUSES } from './lib/recall.js'
+import { hotForInjection, reserveHotSeat, injectionBriefs, recallByCue, shouldRecall, keywordFallback, firstLine, tokenize, answerable, entityGate, hopNeighbors, isDead, isClosedCard, missingTermsFor, CARD_STATUSES } from './lib/recall.js'
 import { localDay, occasionDays, streamLeads, isPrivateSession } from './lib/stream.js'
 import { dreamPass } from './lib/dream.js'
 import { maybeDream } from './lib/autodream.js'
@@ -964,29 +964,37 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           // 归档指针不参与活卡排名：混进 matched 会让它被当成「还在库里」的卡选出去过出口闸（2026-11-28 必修⑭）。
           if (it.archived) continue
           const prev = best.get(it.id)
-          if (!prev || it.score > prev.item.score) best.set(it.id, { item: it, cue })
+          if (!prev || it.score > prev.item.score || (it.score === prev.item.score && String(cue).localeCompare(String(prev.cue)) < 0)) best.set(it.id, { item: it, cue })
         }
-        const picked = [...best.values()].sort((a, b) => b.item.score - a.item.score).slice(0, limit)
-        const items = picked.map((p) => p.item)
+        const picked = [...best.values()].sort((a, b) => b.item.score - a.item.score || String(a.item.id).localeCompare(String(b.item.id))).slice(0, limit)
+        const items = picked.map((p, rank) => {
+          if (rank === 0 || !p.item || !('缺词' in p.item)) return p.item
+          const { 缺词, ...rest } = p.item
+          return rest
+        })
         // 有结果但没有任何一路 matched ⇒ 至少一路是 ambiguous，别把「含糊」报成「命中」。
         let status = items.length === 0
           ? 'not_found'
           : (runs.some((x) => x.r.status === 'matched') ? 'matched' : 'ambiguous')
         // ④ 归档兜底（2026-11-25，0.2.0）：只有指针、没有活卡时单独报 archived，
         // 别混进 ambiguous（那会让模型以为「有卡但说法相近」）也不冒充 matched（原文已不在活库）。
-        const archivedHits = []
-        {
-          const seenArch = new Set()
-          for (const { r } of runs) for (const it of r.items || []) {
-            if (it.archived && !seenArch.has(it.id)) { seenArch.add(it.id); archivedHits.push(it) }
-          }
+        const archivedBest = new Map()
+        for (const { cue, r } of runs) for (const it of r.items || []) {
+          if (!it.archived) continue
+          const prev = archivedBest.get(it.id)
+          if (!prev || Number(it.score) > Number(prev.item.score) || (Number(it.score) === Number(prev.item.score) && String(cue).localeCompare(String(prev.cue)) < 0)) archivedBest.set(it.id, { item: it, cue })
         }
-        if (status !== 'matched' && archivedHits.length > 0) {
+        const archivedEntries = [...archivedBest.values()].sort((a, b) => Number(b.item.score) - Number(a.item.score) || String(a.item.id).localeCompare(String(b.item.id)))
+        const archivedHits = archivedEntries.map((x) => x.item)
+        if (items.length === 0 && archivedHits.length > 0) {
           status = 'archived'
           items.length = 0
           items.push(...archivedHits.slice(0, limit))
         }
-        const topRun = picked.length ? runs.find((x) => x.cue === picked[0].cue) : runs[0]
+        let topRun = picked.length ? runs.find((x) => x.cue === picked[0].cue) : runs[0]
+        if (status === 'archived' && archivedEntries.length) {
+          topRun = runs.find((x) => x.cue === archivedEntries[0].cue) || topRun
+        }
         let reason = status === 'not_found' ? '库里没有对得上的记录' : (status === 'ambiguous' ? '命中相近，请补一句是哪件事' : (status === 'archived' ? '活库里没有，归档里留了指针：只证明记过这件事，原文在 archive/，别当现行细节引用' : ''))
         // 审计翻到的死卡只给看不给算，提醒一句别当现行说法引用。
         if (items.some((i) => i.expired)) reason = (reason ? `${reason}；` : '') + '含已作废/过期卡，仅审计用，别当现行说法'
@@ -1050,6 +1058,15 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           // 含糊时 limit 调大没用（只给 3 张），要的是补一句线索。
           reason = (reason ? `${reason}；` : '') + `库里还有 ${还有} 条相近的，说是哪件事我再挑`
         }
+        if ((status === 'matched' || status === 'ambiguous') && items.length && topRun?.r?.parsed) {
+          const topCard = store.get(items[0].id) || items[0]
+          const miss = missingTermsFor(topCard, topRun.r.parsed)
+          if (miss.length) items[0] = { ...items[0], 缺词: miss }
+          else if ('缺词' in items[0]) {
+            const { 缺词: _drop, ...rest } = items[0]
+            items[0] = rest
+          }
+        }
         const result = {
           status,
           items,
@@ -1057,6 +1074,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
           ...(候选总数 ? { 候选总数 } : {}),
           兜底,
           拆解: topRun?.r.拆解 || '',
+          ...(items[0]?.缺词?.length ? { 缺词: items[0].缺词 } : {}),
           ...(gateNote ? { 出口闸: gateNote } : {}),
           // not_found 分支的返回值里没有 parsed；塞 undefined 进去，工具输出会被判「不是无损 JSON」。
           parsed: topRun?.r.parsed ?? null,
@@ -1072,7 +1090,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
         if (result.status === 'matched' && !opts.includeSuperseded && picked[0]?.item?.rehearsable !== false) {
           recordRecallUse(picked[0].item.id, sid)
         }
-        const counts = store.rehearsalsMap()
+        const counts = result.items.length > 0 ? store.rehearsalsMap() : new Map()
         return { ok: true, ...result, items: result.items.map((it) => ({ ...it, rehearsed: counts.get(it.id) || 0 })) }
       },
     },
@@ -1423,7 +1441,7 @@ const injectStyle = clean(config.injectStyle) === 'cover' ? 'cover' : 'catalog'
               const unfinished = cards.filter((c) => c.kind === 'commitment' && !c.status)
               // C3（3.2 定稿）：从约定优先里放出 1 张逾期卡，让它有机会进热卡。
               // 不放的仍全排除：同一张卡在约定栏和热卡各露一次＝白花预算（2026-12-05 批四）。
-              const 未结栏 = pickUnfinished(unfinished, unfinishedLimit)
+              const 未结栏 = pickUnfinished(unfinished, unfinishedLimit, now)
               const 放热 = pickOverdueForHot(unfinished, { limit: unfinishedLimit, now })
               const 约定优先 = [...未结栏.ids].filter((id) => !(放热 && id === 放热.id))
               let hot = hotForInjection(store, { now, limit: hotLimit, cards, excludeIds: 约定优先 })
